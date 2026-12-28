@@ -1,292 +1,142 @@
-"use client";
+import Link from "next/link";
+import { ArrowRight, ShieldCheck, MessageSquare, Layers } from "lucide-react";
 
-import { useEffect, useState } from "react";
-import { SidebarNav, type NavTab } from "@/components/SidebarNav";
-import { InboxWorkspace } from "@/components/InboxWorkspace";
-import { ProductCatalog } from "@/components/ProductCatalog";
-import { PromptSettings } from "@/components/PromptSettings";
-import { ChannelsPanel } from "@/components/ChannelsPanel";
-import { AccountsPanel } from "@/components/AccountsPanel";
-import type {
-  BotDecision,
-  ChannelConnection,
-  Conversation,
-  ConversationMode,
-  Product,
-  Tenant,
-  UserAccount,
-  UserRole,
-} from "@/lib/types";
+const FEATURES = [
+  {
+    icon: ShieldCheck,
+    title: "RAG & Validasi Stok Ketat",
+    body: "Setiap jawaban dicocokkan langsung dengan API produk dan stok di database. Jika barang kosong atau tidak ditemukan, bot diam dan mengalihkan ke admin.",
+  },
+  {
+    icon: MessageSquare,
+    title: "Multi-Kanal WhatsApp & LINE",
+    body: "Arsitektur adapter memisahkan kanal pesan dari mesin RAG. Mulai dari Evolution API di WhatsApp dan siap diperluas ke LINE Messenger Taiwan.",
+  },
+  {
+    icon: Layers,
+    title: "Siap SaaS & RBAC",
+    body: "Isolasi data berbasis tenant_id dengan tiga peran terpisah (Super Admin, Admin Toko, dan Agen CS) serta override system prompt per akun.",
+  },
+];
 
-interface BootstrapResponse {
-  tenants: Tenant[];
-  users: UserAccount[];
-  products: Product[];
-  channels: ChannelConnection[];
-  conversations: Conversation[];
-  dbFile: string;
-}
-
-export default function HomePage() {
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<NavTab>("inbox");
-  const [currentRole, setCurrentRole] = useState<UserRole>("super_admin");
-  const [tenants, setTenants] = useState<Tenant[]>([]);
-  const [users, setUsers] = useState<UserAccount[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [channels, setChannels] = useState<ChannelConnection[]>([]);
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeTenantId, setActiveTenantId] = useState<number>(1);
-  const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const res = await fetch("/api/state", { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as BootstrapResponse;
-        if (cancelled) return;
-        setTenants(data.tenants);
-        setUsers(data.users);
-        setProducts(data.products);
-        setChannels(data.channels);
-        setConversations(data.conversations);
-        const firstTenantId = data.tenants[0]?.id ?? 1;
-        setActiveTenantId(firstTenantId);
-        const firstConv = data.conversations.find(
-          (c) => c.tenantId === firstTenantId
-        );
-        setSelectedConvId(firstConv?.id ?? null);
-      } catch (err) {
-        if (!cancelled) {
-          setLoadError(
-            err instanceof Error
-              ? `Gagal memuat SQLite lokal: ${err.message}`
-              : "Gagal memuat SQLite lokal."
-          );
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg-canvas)] text-sm text-[var(--text-muted)]">
-        Memuat database SQLite lokal...
-      </div>
-    );
-  }
-
-  if (loadError || tenants.length === 0) {
-    return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg-canvas)] p-6">
-        <div className="max-w-md rounded-lg border border-[var(--danger-ink)]/20 bg-[var(--danger-bg)] p-4 text-sm text-[var(--danger-ink)]">
-          {loadError ?? "Database SQLite belum memiliki data tenant."}
-        </div>
-      </div>
-    );
-  }
-
-  const activeTenant =
-    tenants.find((t) => t.id === activeTenantId) ?? tenants[0];
-  const tenantConversations = conversations.filter(
-    (c) => c.tenantId === activeTenantId
-  );
-  const tenantProducts = products.filter((p) => p.tenantId === activeTenantId);
-  const tenantChannels = channels.filter(
-    (ch) => ch.tenantId === activeTenantId
-  );
-  const needsAdminCount = tenantConversations.filter(
-    (c) => c.mode === "NEEDS_ADMIN"
-  ).length;
-
-  const handleSelectRole = (role: UserRole) => {
-    setCurrentRole(role);
-    if (
-      role === "cs_agent" &&
-      (activeTab === "prompt" ||
-        activeTab === "channels" ||
-        activeTab === "accounts")
-    ) {
-      setActiveTab("inbox");
-    }
-  };
-
-  const handleSelectTenant = (tenantId: number) => {
-    setActiveTenantId(tenantId);
-    const firstConv = conversations.find((c) => c.tenantId === tenantId);
-    setSelectedConvId(firstConv?.id ?? null);
-  };
-
-  const handleChangeMode = async (convId: number, mode: ConversationMode) => {
-    const decision: BotDecision =
-      mode === "HUMAN_TAKEOVER" ? "SKIPPED_HUMAN_MODE" : "REPLIED";
-    const reason =
-      mode === "HUMAN_TAKEOVER"
-        ? "Admin mengambil alih percakapan dari dashboard. Bot dijeda."
-        : "Bot diaktifkan kembali oleh admin.";
-
-    setConversations((prev) =>
-      prev.map((c) =>
-        c.id === convId
-          ? { ...c, mode, lastDecision: decision, decisionReason: reason }
-          : c
-      )
-    );
-
-    await fetch(`/api/conversations/${convId}/mode`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode, decision, reason }),
-    });
-  };
-
-  const handleSendAdminMessage = async (convId: number, body: string) => {
-    const now = new Date();
-    const hh = String(now.getHours()).padStart(2, "0");
-    const mm = String(now.getMinutes()).padStart(2, "0");
-    const timestamp = `${hh}:${mm}`;
-
-    const res = await fetch(`/api/conversations/${convId}/messages`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body, timestamp }),
-    });
-    if (!res.ok) return;
-    const { data: savedMsg } = await res.json();
-
-    setConversations((prev) =>
-      prev.map((c) =>
-        c.id === convId
-          ? {
-              ...c,
-              mode: "HUMAN_TAKEOVER",
-              lastMessageAt: timestamp,
-              lastDecision: "SKIPPED_HUMAN_MODE",
-              decisionReason:
-                "Admin membalas manual melalui dashboard. Bot dijeda otomatis.",
-              messages: [...c.messages, savedMsg],
-            }
-          : c
-      )
-    );
-  };
-
-  const handleSaveTenant = async (updated: Tenant) => {
-    setTenants((prev) =>
-      prev.map((t) => (t.id === updated.id ? updated : t))
-    );
-    await fetch(`/api/tenants/${updated.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updated),
-    });
-  };
-
-  const handleSaveUserPrompt = async (
-    userId: number,
-    customSystemPrompt: string
-  ) => {
-    const target = users.find((u) => u.id === userId);
-    if (!target) return;
-    const updated = { ...target, customSystemPrompt };
-    setUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)));
-    await fetch(`/api/users/${userId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updated),
-    });
-  };
-
-  const handleCreateUser = async (
-    data: Omit<UserAccount, "id" | "lastLoginAt">
-  ) => {
-    const res = await fetch("/api/users", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) return;
-    const { data: created } = (await res.json()) as { data: UserAccount };
-    setUsers((prev) => [...prev, created]);
-  };
-
-  const handleUpdateUser = async (updated: UserAccount) => {
-    const res = await fetch(`/api/users/${updated.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updated),
-    });
-    if (!res.ok) return;
-    const { data: saved } = (await res.json()) as { data: UserAccount };
-    setUsers((prev) => prev.map((u) => (u.id === saved.id ? saved : u)));
-  };
-
-  const handleDeleteUser = async (id: number) => {
-    const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
-    if (!res.ok) return;
-    setUsers((prev) => prev.filter((u) => u.id !== id));
-  };
-
+export default function LandingPage() {
   return (
-    <div className="glass-stage flex h-screen w-screen overflow-hidden">
-      <SidebarNav
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        tenants={tenants}
-        activeTenantId={activeTenantId}
-        onSelectTenant={handleSelectTenant}
-        currentRole={currentRole}
-        onSelectRole={handleSelectRole}
-        needsAdminCount={needsAdminCount}
-      />
-      <main
-        key={activeTab}
-        className="animate-panel-fade min-w-0 flex-1 overflow-hidden"
-      >
-        {activeTab === "inbox" && (
-          <InboxWorkspace
-            conversations={tenantConversations}
-            selectedId={selectedConvId}
-            onSelect={setSelectedConvId}
-            onChangeMode={handleChangeMode}
-            onSendAdminMessage={handleSendAdminMessage}
-          />
-        )}
-        {activeTab === "products" && (
-          <ProductCatalog products={tenantProducts} />
-        )}
-        {activeTab === "prompt" && (
-          <PromptSettings
-            tenant={activeTenant}
-            users={users}
-            onSaveTenant={handleSaveTenant}
-            onSaveUserPrompt={handleSaveUserPrompt}
-          />
-        )}
-        {activeTab === "channels" && (
-          <ChannelsPanel channels={tenantChannels} />
-        )}
-        {activeTab === "accounts" && (
-          <AccountsPanel
-            users={users}
-            tenants={tenants}
-            currentRole={currentRole}
-            activeTenantId={activeTenantId}
-            onCreate={handleCreateUser}
-            onUpdate={handleUpdateUser}
-            onDelete={handleDeleteUser}
-          />
-        )}
+    <div className="glass-stage flex min-h-screen w-screen flex-col overflow-y-auto">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-20 px-5 pt-4">
+        <div className="liquid-glass mx-auto flex h-14 max-w-5xl items-center justify-between rounded-2xl px-4">
+          <div className="flex items-center gap-2.5">
+            <div className="liquid-btn-dark flex h-8 w-8 items-center justify-center rounded-xl text-xs font-semibold text-white">
+              SC
+            </div>
+            <div className="leading-tight">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                SmartCS RAG
+              </p>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Allsound &amp; Kartuku Taiwan
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/login"
+            className="liquid-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          >
+            Masuk
+            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </Link>
+        </div>
+      </header>
+
+      {/* Hero */}
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-14">
+        <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+          <div className="space-y-5 lg:col-span-7">
+            <h1 className="text-3xl font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:text-4xl">
+              Layanan pelanggan otomatis berbasis RAG untuk WhatsApp &amp; LINE.
+            </h1>
+            <p className="max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
+              Dashboard web bergaya WhatsApp Web yang terhubung langsung ke API
+              produk mitra, membalas pertanyaan pelanggan secara akurat, dan
+              menandai chat stok kosong agar ditangani admin.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href="/login"
+                className="liquid-btn-primary inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              >
+                Masuk ke Dashboard
+                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+              </Link>
+              <Link
+                href="/dashboard"
+                className="liquid-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              >
+                Cek Sesi Aktif
+              </Link>
+            </div>
+          </div>
+
+          {/* Crisp single-exchange chat preview */}
+          <div className="lg:col-span-5">
+            <div className="liquid-glass space-y-3 rounded-2xl p-5">
+              <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-3">
+                <div>
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">
+                    Contoh Alur Balasan RAG
+                  </p>
+                  <p className="font-[family-name:var(--font-mono)] text-[10px] text-[var(--text-muted)]">
+                    WA · allsound-main
+                  </p>
+                </div>
+                <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent)]">
+                  Bot Aktif
+                </span>
+              </div>
+
+              <div className="flex flex-col items-start">
+                <div className="liquid-bubble-in max-w-[88%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed text-[var(--text-primary)]">
+                  Kak, charger USB-C 20W kode AS-CHG-20W masih ready?
+                </div>
+                <span className="mt-1 px-1 text-[10px] text-[var(--text-muted)]">
+                  Pelanggan · 21:14
+                </span>
+              </div>
+
+              <div className="flex flex-col items-end">
+                <div className="liquid-bubble-bot max-w-[90%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed text-[var(--text-primary)]">
+                  Halo Kak, AS-CHG-20W ready 18 unit dengan harga NT$ 290. Mau
+                  dibantu catat pesanannya?
+                </div>
+                <span className="mt-1 px-1 text-[10px] text-[var(--text-muted)]">
+                  Bot RAG · Skor 0.91
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Core capabilities */}
+        <section className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {FEATURES.map(({ icon: Icon, title, body }) => (
+            <div key={title} className="liquid-card rounded-2xl p-5">
+              <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/80 bg-white/60 text-[var(--accent)]">
+                <Icon className="h-4 w-4" strokeWidth={1.75} />
+              </div>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                {title}
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                {body}
+              </p>
+            </div>
+          ))}
+        </section>
       </main>
+
+      <footer className="px-5 pb-6 text-center text-[11px] text-[var(--text-muted)]">
+        SmartCS RAG · Allsound &amp; Kartuku Taiwan · Multi-Tenant Console
+      </footer>
     </div>
   );
 }

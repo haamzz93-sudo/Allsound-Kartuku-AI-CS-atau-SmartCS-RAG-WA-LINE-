@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -22,8 +23,25 @@ import type {
 
 const DB_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DB_DIR, "smartcs_local.sqlite");
+export const SESSION_COOKIE_NAME = "smartcs_session";
+const DEFAULT_DEMO_PASSWORD = "admin123";
 
 let instance: DatabaseSync | null = null;
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const [salt, expectedHex] = stored.split(":");
+  if (!salt || !expectedHex) return false;
+  const actual = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHex, "hex");
+  if (actual.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actual, expected);
+}
 
 function initSchema(db: DatabaseSync) {
   db.exec(`
@@ -45,11 +63,20 @@ function initSchema(db: DatabaseSync) {
       tenant_id INTEGER NULL,
       name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL DEFAULT '',
       role TEXT NOT NULL DEFAULT 'cs_agent',
       assigned_instance TEXT NOT NULL DEFAULT '',
       custom_system_prompt TEXT NOT NULL DEFAULT '',
       is_active INTEGER NOT NULL DEFAULT 1,
       last_login_at TEXT NOT NULL DEFAULT 'Baru dibuat'
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS products (
@@ -101,6 +128,24 @@ function initSchema(db: DatabaseSync) {
       FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
     );
   `);
+
+  // Safe migration for existing SQLite files created before password_hash existed
+  const cols = db.prepare("PRAGMA table_info(users)").all();
+  const hasPasswordHash = cols.some((c) => c.name === "password_hash");
+  if (!hasPasswordHash) {
+    db.exec("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
+  }
+
+  // Ensure every existing user without a password hash gets the default local demo hash
+  const usersWithoutPw = db
+    .prepare("SELECT id FROM users WHERE password_hash = '' OR password_hash IS NULL")
+    .all();
+  if (usersWithoutPw.length > 0) {
+    const updatePw = db.prepare("UPDATE users SET password_hash = ? WHERE id = ?");
+    for (const row of usersWithoutPw) {
+      updatePw.run(hashPassword(DEFAULT_DEMO_PASSWORD), Number(row.id));
+    }
+  }
 }
 
 function seedIfEmpty(db: DatabaseSync) {
@@ -123,7 +168,7 @@ function seedIfEmpty(db: DatabaseSync) {
   }
 
   const insertUser = db.prepare(
-    "INSERT INTO users (id, tenant_id, name, email, role, assigned_instance, custom_system_prompt, is_active, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    "INSERT INTO users (id, tenant_id, name, email, password_hash, role, assigned_instance, custom_system_prompt, is_active, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   );
   for (const u of SAMPLE_USERS) {
     insertUser.run(
@@ -131,6 +176,7 @@ function seedIfEmpty(db: DatabaseSync) {
       u.tenantId,
       u.name,
       u.email,
+      hashPassword(DEFAULT_DEMO_PASSWORD),
       u.role,
       u.assignedInstance,
       u.customSystemPrompt,
@@ -211,6 +257,85 @@ export function getDb(): DatabaseSync {
   return instance;
 }
 
+function mapUserRow(r: Record<string, unknown>): UserAccount {
+  return {
+    id: Number(r.id),
+    tenantId: r.tenant_id === null ? null : Number(r.tenant_id),
+    name: String(r.name),
+    email: String(r.email),
+    role: String(r.role) as UserRole,
+    assignedInstance: String(r.assigned_instance ?? ""),
+    customSystemPrompt: String(r.custom_system_prompt ?? ""),
+    isActive: Number(r.is_active) === 1,
+    lastLoginAt: String(r.last_login_at ?? "—"),
+  };
+}
+
+export function authenticateUser(
+  email: string,
+  password: string
+): UserAccount | null {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT * FROM users WHERE lower(email) = lower(?)")
+    .get(email.trim());
+
+  if (!row) return null;
+  if (Number(row.is_active) !== 1) return null;
+  if (!verifyPassword(password, String(row.password_hash ?? ""))) return null;
+
+  const now = new Date();
+  const label = now.toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  db.prepare("UPDATE users SET last_login_at = ? WHERE id = ?").run(
+    label,
+    Number(row.id)
+  );
+
+  return { ...mapUserRow(row), lastLoginAt: label };
+}
+
+export function createSession(userId: number): { token: string; expiresAt: number } {
+  const db = getDb();
+  const token = crypto.randomBytes(32).toString("hex");
+  const now = Date.now();
+  const expiresAt = now + 1000 * 60 * 60 * 24 * 7; // 7 hari
+  db.prepare(
+    "INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)"
+  ).run(token, userId, expiresAt, now);
+  return { token, expiresAt };
+}
+
+export function getSessionUser(token: string | undefined): UserAccount | null {
+  if (!token) return null;
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT u.*, s.expires_at FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token = ?`
+    )
+    .get(token);
+
+  if (!row) return null;
+  if (Number(row.expires_at) < Date.now() || Number(row.is_active) !== 1) {
+    db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+    return null;
+  }
+  return mapUserRow(row);
+}
+
+export function deleteSession(token: string | undefined): void {
+  if (!token) return;
+  const db = getDb();
+  db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+}
+
 export function getBootstrapState(): {
   tenants: Tenant[];
   users: UserAccount[];
@@ -237,17 +362,7 @@ export function getBootstrapState(): {
   const users: UserAccount[] = db
     .prepare("SELECT * FROM users ORDER BY id ASC")
     .all()
-    .map((r) => ({
-      id: Number(r.id),
-      tenantId: r.tenant_id === null ? null : Number(r.tenant_id),
-      name: String(r.name),
-      email: String(r.email),
-      role: String(r.role) as UserRole,
-      assignedInstance: String(r.assigned_instance ?? ""),
-      customSystemPrompt: String(r.custom_system_prompt ?? ""),
-      isActive: Number(r.is_active) === 1,
-      lastLoginAt: String(r.last_login_at ?? "—"),
-    }));
+    .map(mapUserRow);
 
   const products: Product[] = db
     .prepare("SELECT * FROM products ORDER BY id ASC")
@@ -344,17 +459,19 @@ export function updateTenantRecord(t: Tenant): void {
 }
 
 export function createUserRecord(
-  data: Omit<UserAccount, "id" | "lastLoginAt">
+  data: Omit<UserAccount, "id" | "lastLoginAt">,
+  rawPassword: string = DEFAULT_DEMO_PASSWORD
 ): UserAccount {
   const db = getDb();
   const res = db
     .prepare(
-      "INSERT INTO users (tenant_id, name, email, role, assigned_instance, custom_system_prompt, is_active, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO users (tenant_id, name, email, password_hash, role, assigned_instance, custom_system_prompt, is_active, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     )
     .run(
       data.tenantId,
       data.name,
       data.email,
+      hashPassword(rawPassword),
       data.role,
       data.assignedInstance,
       data.customSystemPrompt,

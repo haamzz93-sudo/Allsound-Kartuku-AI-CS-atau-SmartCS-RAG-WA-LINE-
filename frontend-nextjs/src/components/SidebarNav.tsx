@@ -7,10 +7,10 @@ import {
   PlugZap,
   Building2,
   Users,
-  Shield,
+  LogOut,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
-import type { Tenant, UserRole } from "@/lib/types";
+import type { Tenant, UserAccount, UserRole } from "@/lib/types";
 
 export type NavTab = "inbox" | "products" | "prompt" | "channels" | "accounts";
 
@@ -20,10 +20,16 @@ interface SidebarNavProps {
   tenants: Tenant[];
   activeTenantId: number;
   onSelectTenant: (tenantId: number) => void;
-  currentRole: UserRole;
-  onSelectRole: (role: UserRole) => void;
+  currentUser: UserAccount;
+  onLogout: () => void;
   needsAdminCount: number;
 }
+
+const ROLE_LABEL: Record<UserRole, string> = {
+  super_admin: "Super Admin",
+  tenant_admin: "Admin Toko",
+  cs_agent: "Agen CS",
+};
 
 const NAV_ITEMS: {
   id: NavTab;
@@ -69,17 +75,18 @@ export function SidebarNav({
   tenants,
   activeTenantId,
   onSelectTenant,
-  currentRole,
-  onSelectRole,
+  currentUser,
+  onLogout,
   needsAdminCount,
 }: SidebarNavProps) {
   const allowedItems = NAV_ITEMS.filter((item) =>
-    item.roles.includes(currentRole)
+    item.roles.includes(currentUser.role)
   );
+  const activeTenant = tenants.find((t) => t.id === activeTenantId);
 
   return (
     <aside className="liquid-panel flex w-64 shrink-0 flex-col border-r">
-      {/* Brand header — exactly one brand mark in viewport */}
+      {/* Brand header */}
       <div className="flex h-14 items-center gap-2.5 border-b border-[var(--border-soft)] px-4">
         <div className="liquid-btn-dark flex h-8 w-8 items-center justify-center rounded-xl text-xs font-semibold text-white">
           SC
@@ -94,19 +101,18 @@ export function SidebarNav({
         </div>
       </div>
 
-      {/* Multi-tenant SaaS selector */}
-      <div className="space-y-2.5 border-b border-[var(--border-soft)] p-3">
-        <div>
-          <label
-            htmlFor="tenant-select"
-            className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]"
-          >
-            <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Ruang Toko (Tenant)
-          </label>
+      {/* Tenant section — editable strictly for Super Admin */}
+      <div className="border-b border-[var(--border-soft)] p-3">
+        <label
+          htmlFor="tenant-select"
+          className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]"
+        >
+          <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+          Ruang Toko (Tenant)
+        </label>
+        {currentUser.role === "super_admin" ? (
           <CustomSelect
             id="tenant-select"
-            disabled={currentRole !== "super_admin"}
             value={String(activeTenantId)}
             onChange={(val) => onSelectTenant(Number(val))}
             options={tenants.map((t) => ({
@@ -115,39 +121,11 @@ export function SidebarNav({
               hint: t.slug,
             }))}
           />
-        </div>
-
-        <div>
-          <label
-            htmlFor="role-preview"
-            className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]"
-          >
-            <Shield className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Simulasi Role
-          </label>
-          <CustomSelect
-            id="role-preview"
-            value={currentRole}
-            onChange={(val) => onSelectRole(val as UserRole)}
-            options={[
-              {
-                value: "super_admin",
-                label: "Super Admin (Platform)",
-                hint: "Semua tenant & akun",
-              },
-              {
-                value: "tenant_admin",
-                label: "Admin Toko (Tenant)",
-                hint: "Kelola 1 ruang toko",
-              },
-              {
-                value: "cs_agent",
-                label: "Agen CS (Operator)",
-                hint: "Inbox & katalog read-only",
-              },
-            ]}
-          />
-        </div>
+        ) : (
+          <div className="rounded-lg border border-white/80 bg-white/50 px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)]">
+            {activeTenant?.name ?? `Tenant #${activeTenantId}`}
+          </div>
+        )}
       </div>
 
       {/* Navigation */}
@@ -186,12 +164,30 @@ export function SidebarNav({
         })}
       </nav>
 
-      {/* Local SQLite persistence indicator */}
-      <div className="m-3 rounded-xl border border-white/80 bg-white/45 p-3 text-[11px] leading-relaxed text-[var(--text-muted)] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
-        <p className="font-medium text-[var(--accent)]">
-          SQLite Lokal Aktif
-        </p>
-        <p>Perubahan tersimpan di data/smartcs_local.sqlite.</p>
+      {/* Logged-in account + Logout */}
+      <div className="m-3 space-y-2.5 rounded-2xl border border-white/85 bg-white/55 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+        <div className="min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+              {currentUser.name}
+            </p>
+            <span className="shrink-0 rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]">
+              {ROLE_LABEL[currentUser.role]}
+            </span>
+          </div>
+          <p className="truncate text-[10px] text-[var(--text-muted)]">
+            {currentUser.email}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onLogout}
+          className="liquid-btn inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        >
+          <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+          Keluar
+        </button>
       </div>
     </aside>
   );
