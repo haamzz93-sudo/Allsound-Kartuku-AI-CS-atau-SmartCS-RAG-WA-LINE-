@@ -33,6 +33,7 @@ export default function DashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>("inbox");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -40,6 +41,19 @@ export default function DashboardPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeTenantId, setActiveTenantId] = useState<number>(1);
   const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("smartcs_sidebar_collapsed");
+    if (saved === "1") setSidebarCollapsed(true);
+  }, []);
+
+  const handleToggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      window.localStorage.setItem("smartcs_sidebar_collapsed", next ? "1" : "0");
+      return next;
+    });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -258,6 +272,8 @@ export default function DashboardPage() {
         currentUser={currentUser}
         onLogout={handleLogout}
         needsAdminCount={needsAdminCount}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={handleToggleSidebar}
       />
       <main
         key={activeTab}
