@@ -89,7 +89,7 @@ export function CustomSelect({
       {open && !disabled && (
         <ul
           role="listbox"
-          className="absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 shadow-[0_10px_28px_-8px_rgba(24,24,27,0.14),0_2px_6px_-2px_rgba(24,24,27,0.06)]"
+          className="animate-dropdown-in liquid-glass absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-xl p-1"
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;

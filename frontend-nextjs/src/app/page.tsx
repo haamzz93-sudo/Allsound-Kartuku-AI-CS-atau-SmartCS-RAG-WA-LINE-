@@ -248,7 +248,10 @@ export default function HomePage() {
         onSelectRole={handleSelectRole}
         needsAdminCount={needsAdminCount}
       />
-      <main className="min-w-0 flex-1 overflow-hidden">
+      <main
+        key={activeTab}
+        className="animate-panel-fade min-w-0 flex-1 overflow-hidden"
+      >
         {activeTab === "inbox" && (
           <InboxWorkspace
             conversations={tenantConversations}

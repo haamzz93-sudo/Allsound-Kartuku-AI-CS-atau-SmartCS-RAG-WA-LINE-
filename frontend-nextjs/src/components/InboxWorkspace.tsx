@@ -207,10 +207,10 @@ export function InboxWorkspace({
                         : "BOT_ACTIVE"
                     )
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                     active.mode === "BOT_ACTIVE"
-                      ? "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-                      : "border-[var(--accent)] bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]"
+                      ? "liquid-btn text-[var(--text-primary)]"
+                      : "liquid-btn-primary"
                   }`}
                 >
                   {active.mode === "BOT_ACTIVE" ? (
@@ -235,7 +235,7 @@ export function InboxWorkspace({
                 return (
                   <div
                     key={msg.id}
-                    className={`flex flex-col ${
+                    className={`animate-msg-in flex flex-col ${
                       isInbound ? "items-start" : "items-end"
                     }`}
                   >
@@ -294,7 +294,7 @@ export function InboxWorkspace({
               <button
                 type="submit"
                 disabled={draft.trim() === ""}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1"
+                className="liquid-btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1"
               >
                 <Send className="h-4 w-4" strokeWidth={1.75} />
                 Kirim

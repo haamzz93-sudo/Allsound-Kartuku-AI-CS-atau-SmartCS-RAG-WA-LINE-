@@ -80,8 +80,8 @@ export function SidebarNav({
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
       {/* Brand header — exactly one brand mark in viewport */}
-      <div className="flex h-14 items-center gap-2.5 border-b border-[var(--border-hairline)] px-4">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--accent)] text-xs font-semibold text-white">
+      <div className="liquid-glass flex h-14 items-center gap-2.5 border-b border-[var(--border-hairline)] px-4">
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#171717] text-xs font-semibold text-white shadow-sm">
           SC
         </div>
         <div className="min-w-0">
