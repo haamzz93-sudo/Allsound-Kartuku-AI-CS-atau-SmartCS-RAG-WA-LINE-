@@ -175,12 +175,12 @@ export function SidebarNav({
         })}
       </nav>
 
-      {/* Honest demo/local indicator */}
+      {/* Local SQLite persistence indicator */}
       <div className="border-t border-[var(--border-hairline)] p-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
-        <p className="font-medium text-[var(--text-secondary)]">
-          Mode Pratinjau Lokal
+        <p className="font-medium text-[var(--accent)]">
+          SQLite Lokal Aktif
         </p>
-        <p>Menampilkan data contoh hingga API mitra &amp; VPS terhubung.</p>
+        <p>Perubahan tersimpan di data/smartcs_local.sqlite.</p>
       </div>
     </aside>
   );

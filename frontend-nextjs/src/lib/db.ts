@@ -1,0 +1,431 @@
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import {
+  SAMPLE_CHANNELS,
+  SAMPLE_CONVERSATIONS,
+  SAMPLE_PRODUCTS,
+  SAMPLE_TENANTS,
+  SAMPLE_USERS,
+} from "./sample-data";
+import type {
+  BotDecision,
+  ChannelConnection,
+  ChatMessage,
+  Conversation,
+  ConversationMode,
+  Product,
+  Tenant,
+  UserAccount,
+  UserRole,
+} from "./types";
+
+const DB_DIR = path.join(process.cwd(), "data");
+const DB_PATH = path.join(DB_DIR, "smartcs_local.sqlite");
+
+let instance: DatabaseSync | null = null;
+
+function initSchema(db: DatabaseSync) {
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+
+    CREATE TABLE IF NOT EXISTS tenants (
+      id INTEGER PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      system_prompt TEXT NOT NULL,
+      min_similarity REAL NOT NULL DEFAULT 0.72,
+      reply_delay_ms INTEGER NOT NULL DEFAULT 2500,
+      skip_when_out_of_stock INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NULL,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      role TEXT NOT NULL DEFAULT 'cs_agent',
+      assigned_instance TEXT NOT NULL DEFAULT '',
+      custom_system_prompt TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      last_login_at TEXT NOT NULL DEFAULT 'Baru dibuat'
+    );
+
+    CREATE TABLE IF NOT EXISTS products (
+      id INTEGER PRIMARY KEY,
+      tenant_id INTEGER NOT NULL,
+      sku TEXT NOT NULL,
+      name TEXT NOT NULL,
+      name_zh TEXT NOT NULL,
+      category TEXT NOT NULL,
+      price_twd REAL NOT NULL,
+      stock INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      last_synced_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS channels (
+      id INTEGER PRIMARY KEY,
+      tenant_id INTEGER NOT NULL,
+      channel TEXT NOT NULL,
+      instance_name TEXT NOT NULL,
+      phone_or_id TEXT NOT NULL,
+      status TEXT NOT NULL,
+      webhook_url TEXT NOT NULL,
+      last_connected_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS conversations (
+      id INTEGER PRIMARY KEY,
+      tenant_id INTEGER NOT NULL,
+      channel TEXT NOT NULL,
+      instance_name TEXT NOT NULL,
+      customer_name TEXT NOT NULL,
+      customer_id TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      unread_count INTEGER NOT NULL DEFAULT 0,
+      last_message_at TEXT NOT NULL,
+      last_decision TEXT NOT NULL,
+      matched_sku TEXT NULL,
+      similarity_score REAL NULL,
+      decision_reason TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      conversation_id INTEGER NOT NULL,
+      direction TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+    );
+  `);
+}
+
+function seedIfEmpty(db: DatabaseSync) {
+  const countRow = db.prepare("SELECT COUNT(*) AS cnt FROM tenants").get();
+  if (Number(countRow?.cnt ?? 0) > 0) return;
+
+  const insertTenant = db.prepare(
+    "INSERT INTO tenants (id, slug, name, system_prompt, min_similarity, reply_delay_ms, skip_when_out_of_stock) VALUES (?, ?, ?, ?, ?, ?, ?)"
+  );
+  for (const t of SAMPLE_TENANTS) {
+    insertTenant.run(
+      t.id,
+      t.slug,
+      t.name,
+      t.systemPrompt,
+      t.minSimilarity,
+      t.replyDelayMs,
+      t.skipWhenOutOfStock ? 1 : 0
+    );
+  }
+
+  const insertUser = db.prepare(
+    "INSERT INTO users (id, tenant_id, name, email, role, assigned_instance, custom_system_prompt, is_active, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  );
+  for (const u of SAMPLE_USERS) {
+    insertUser.run(
+      u.id,
+      u.tenantId,
+      u.name,
+      u.email,
+      u.role,
+      u.assignedInstance,
+      u.customSystemPrompt,
+      u.isActive ? 1 : 0,
+      u.lastLoginAt
+    );
+  }
+
+  const insertProduct = db.prepare(
+    "INSERT INTO products (id, tenant_id, sku, name, name_zh, category, price_twd, stock, is_active, last_synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  );
+  for (const p of SAMPLE_PRODUCTS) {
+    insertProduct.run(
+      p.id,
+      p.tenantId,
+      p.sku,
+      p.name,
+      p.nameZh,
+      p.category,
+      p.priceTwd,
+      p.stock,
+      p.isActive ? 1 : 0,
+      p.lastSyncedAt
+    );
+  }
+
+  const insertChannel = db.prepare(
+    "INSERT INTO channels (id, tenant_id, channel, instance_name, phone_or_id, status, webhook_url, last_connected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+  );
+  for (const ch of SAMPLE_CHANNELS) {
+    insertChannel.run(
+      ch.id,
+      ch.tenantId,
+      ch.channel,
+      ch.instanceName,
+      ch.phoneOrId,
+      ch.status,
+      ch.webhookUrl,
+      ch.lastConnectedAt
+    );
+  }
+
+  const insertConv = db.prepare(
+    "INSERT INTO conversations (id, tenant_id, channel, instance_name, customer_name, customer_id, mode, unread_count, last_message_at, last_decision, matched_sku, similarity_score, decision_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  );
+  const insertMsg = db.prepare(
+    "INSERT INTO messages (conversation_id, direction, body, created_at) VALUES (?, ?, ?, ?)"
+  );
+  for (const c of SAMPLE_CONVERSATIONS) {
+    insertConv.run(
+      c.id,
+      c.tenantId,
+      c.channel,
+      c.instanceName,
+      c.customerName,
+      c.customerId,
+      c.mode,
+      c.unreadCount,
+      c.lastMessageAt,
+      c.lastDecision,
+      c.matchedSku,
+      c.similarityScore,
+      c.decisionReason
+    );
+    for (const m of c.messages) {
+      insertMsg.run(c.id, m.direction, m.body, m.createdAt);
+    }
+  }
+}
+
+export function getDb(): DatabaseSync {
+  if (!instance) {
+    fs.mkdirSync(DB_DIR, { recursive: true });
+    instance = new DatabaseSync(DB_PATH);
+    initSchema(instance);
+    seedIfEmpty(instance);
+  }
+  return instance;
+}
+
+export function getBootstrapState(): {
+  tenants: Tenant[];
+  users: UserAccount[];
+  products: Product[];
+  channels: ChannelConnection[];
+  conversations: Conversation[];
+  dbFile: string;
+} {
+  const db = getDb();
+
+  const tenants: Tenant[] = db
+    .prepare("SELECT * FROM tenants ORDER BY id ASC")
+    .all()
+    .map((r) => ({
+      id: Number(r.id),
+      slug: String(r.slug),
+      name: String(r.name),
+      systemPrompt: String(r.system_prompt),
+      minSimilarity: Number(r.min_similarity),
+      replyDelayMs: Number(r.reply_delay_ms),
+      skipWhenOutOfStock: Number(r.skip_when_out_of_stock) === 1,
+    }));
+
+  const users: UserAccount[] = db
+    .prepare("SELECT * FROM users ORDER BY id ASC")
+    .all()
+    .map((r) => ({
+      id: Number(r.id),
+      tenantId: r.tenant_id === null ? null : Number(r.tenant_id),
+      name: String(r.name),
+      email: String(r.email),
+      role: String(r.role) as UserRole,
+      assignedInstance: String(r.assigned_instance ?? ""),
+      customSystemPrompt: String(r.custom_system_prompt ?? ""),
+      isActive: Number(r.is_active) === 1,
+      lastLoginAt: String(r.last_login_at ?? "—"),
+    }));
+
+  const products: Product[] = db
+    .prepare("SELECT * FROM products ORDER BY id ASC")
+    .all()
+    .map((r) => ({
+      id: Number(r.id),
+      tenantId: Number(r.tenant_id),
+      sku: String(r.sku),
+      name: String(r.name),
+      nameZh: String(r.name_zh ?? ""),
+      category: String(r.category ?? ""),
+      priceTwd: Number(r.price_twd),
+      stock: Number(r.stock),
+      isActive: Number(r.is_active) === 1,
+      lastSyncedAt: String(r.last_synced_at),
+    }));
+
+  const channels: ChannelConnection[] = db
+    .prepare("SELECT * FROM channels ORDER BY id ASC")
+    .all()
+    .map((r) => ({
+      id: Number(r.id),
+      tenantId: Number(r.tenant_id),
+      channel: String(r.channel) as ChannelConnection["channel"],
+      instanceName: String(r.instance_name),
+      phoneOrId: String(r.phone_or_id),
+      status: String(r.status) as ChannelConnection["status"],
+      webhookUrl: String(r.webhook_url),
+      lastConnectedAt: String(r.last_connected_at),
+    }));
+
+  const allMessages = db
+    .prepare("SELECT * FROM messages ORDER BY id ASC")
+    .all();
+
+  const messagesByConv = new Map<number, ChatMessage[]>();
+  for (const m of allMessages) {
+    const cid = Number(m.conversation_id);
+    const list = messagesByConv.get(cid) ?? [];
+    list.push({
+      id: Number(m.id),
+      direction: String(m.direction) as ChatMessage["direction"],
+      body: String(m.body),
+      createdAt: String(m.created_at),
+    });
+    messagesByConv.set(cid, list);
+  }
+
+  const conversations: Conversation[] = db
+    .prepare("SELECT * FROM conversations ORDER BY id ASC")
+    .all()
+    .map((r) => {
+      const id = Number(r.id);
+      return {
+        id,
+        tenantId: Number(r.tenant_id),
+        channel: String(r.channel) as Conversation["channel"],
+        instanceName: String(r.instance_name),
+        customerName: String(r.customer_name),
+        customerId: String(r.customer_id),
+        mode: String(r.mode) as ConversationMode,
+        unreadCount: Number(r.unread_count),
+        lastMessageAt: String(r.last_message_at),
+        lastDecision: String(r.last_decision) as BotDecision,
+        matchedSku: r.matched_sku === null ? null : String(r.matched_sku),
+        similarityScore:
+          r.similarity_score === null ? null : Number(r.similarity_score),
+        decisionReason: String(r.decision_reason),
+        messages: messagesByConv.get(id) ?? [],
+      };
+    });
+
+  return {
+    tenants,
+    users,
+    products,
+    channels,
+    conversations,
+    dbFile: "data/smartcs_local.sqlite",
+  };
+}
+
+export function updateTenantRecord(t: Tenant): void {
+  const db = getDb();
+  db.prepare(
+    "UPDATE tenants SET system_prompt = ?, min_similarity = ?, reply_delay_ms = ?, skip_when_out_of_stock = ? WHERE id = ?"
+  ).run(
+    t.systemPrompt,
+    t.minSimilarity,
+    t.replyDelayMs,
+    t.skipWhenOutOfStock ? 1 : 0,
+    t.id
+  );
+}
+
+export function createUserRecord(
+  data: Omit<UserAccount, "id" | "lastLoginAt">
+): UserAccount {
+  const db = getDb();
+  const res = db
+    .prepare(
+      "INSERT INTO users (tenant_id, name, email, role, assigned_instance, custom_system_prompt, is_active, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+    .run(
+      data.tenantId,
+      data.name,
+      data.email,
+      data.role,
+      data.assignedInstance,
+      data.customSystemPrompt,
+      data.isActive ? 1 : 0,
+      "Baru dibuat"
+    );
+
+  return {
+    ...data,
+    id: Number(res.lastInsertRowid),
+    lastLoginAt: "Baru dibuat",
+  };
+}
+
+export function updateUserRecord(u: UserAccount): void {
+  const db = getDb();
+  db.prepare(
+    "UPDATE users SET tenant_id = ?, name = ?, email = ?, role = ?, assigned_instance = ?, custom_system_prompt = ?, is_active = ? WHERE id = ?"
+  ).run(
+    u.tenantId,
+    u.name,
+    u.email,
+    u.role,
+    u.assignedInstance,
+    u.customSystemPrompt,
+    u.isActive ? 1 : 0,
+    u.id
+  );
+}
+
+export function deleteUserRecord(id: number): void {
+  const db = getDb();
+  db.prepare("DELETE FROM users WHERE id = ?").run(id);
+}
+
+export function updateConversationModeRecord(
+  id: number,
+  mode: ConversationMode,
+  decision: BotDecision,
+  reason: string
+): void {
+  const db = getDb();
+  db.prepare(
+    "UPDATE conversations SET mode = ?, last_decision = ?, decision_reason = ? WHERE id = ?"
+  ).run(mode, decision, reason, id);
+}
+
+export function addAdminMessageRecord(
+  conversationId: number,
+  body: string,
+  timestamp: string
+): ChatMessage {
+  const db = getDb();
+  const res = db
+    .prepare(
+      "INSERT INTO messages (conversation_id, direction, body, created_at) VALUES (?, 'outbound_admin', ?, ?)"
+    )
+    .run(conversationId, body, timestamp);
+
+  db.prepare(
+    "UPDATE conversations SET mode = 'HUMAN_TAKEOVER', last_message_at = ?, last_decision = 'SKIPPED_HUMAN_MODE', decision_reason = ? WHERE id = ?"
+  ).run(
+    timestamp,
+    "Admin membalas manual melalui dashboard. Bot dijeda otomatis.",
+    conversationId
+  );
+
+  return {
+    id: Number(res.lastInsertRowid),
+    direction: "outbound_admin",
+    body,
+    createdAt: timestamp,
+  };
+}

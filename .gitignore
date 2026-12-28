@@ -19,6 +19,13 @@ storage/qdrant/
 storage/evolution/
 evolution-api/instances/
 
+# Local SQLite DB & TS Build Info
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+frontend-nextjs/data/
+*.tsbuildinfo
+
 # OS & Editor Files
 .DS_Store
 Thumbs.db
