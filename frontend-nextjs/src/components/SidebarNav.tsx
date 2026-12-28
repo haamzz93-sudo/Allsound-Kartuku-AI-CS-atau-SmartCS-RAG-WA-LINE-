@@ -78,10 +78,10 @@ export function SidebarNav({
   );
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+    <aside className="liquid-panel flex w-64 shrink-0 flex-col border-r">
       {/* Brand header — exactly one brand mark in viewport */}
-      <div className="liquid-glass flex h-14 items-center gap-2.5 border-b border-[var(--border-hairline)] px-4">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#171717] text-xs font-semibold text-white shadow-sm">
+      <div className="flex h-14 items-center gap-2.5 border-b border-[var(--border-soft)] px-4">
+        <div className="liquid-btn-dark flex h-8 w-8 items-center justify-center rounded-xl text-xs font-semibold text-white">
           SC
         </div>
         <div className="min-w-0">
@@ -95,7 +95,7 @@ export function SidebarNav({
       </div>
 
       {/* Multi-tenant SaaS selector */}
-      <div className="space-y-2.5 border-b border-[var(--border-hairline)] p-3">
+      <div className="space-y-2.5 border-b border-[var(--border-soft)] p-3">
         <div>
           <label
             htmlFor="tenant-select"
@@ -159,10 +159,10 @@ export function SidebarNav({
               key={id}
               type="button"
               onClick={() => onSelectTab(id)}
-              className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                 isActive
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border-hairline)]"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                  ? "liquid-glass text-[var(--text-primary)]"
+                  : "text-[var(--text-secondary)] hover:bg-white/45 hover:text-[var(--text-primary)]"
               }`}
             >
               <span className="flex items-center gap-2.5">
@@ -187,7 +187,7 @@ export function SidebarNav({
       </nav>
 
       {/* Local SQLite persistence indicator */}
-      <div className="border-t border-[var(--border-hairline)] p-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
+      <div className="m-3 rounded-xl border border-white/80 bg-white/45 p-3 text-[11px] leading-relaxed text-[var(--text-muted)] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
         <p className="font-medium text-[var(--accent)]">
           SQLite Lokal Aktif
         </p>

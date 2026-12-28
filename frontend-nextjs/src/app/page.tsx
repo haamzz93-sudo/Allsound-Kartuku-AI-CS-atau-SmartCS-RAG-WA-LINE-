@@ -237,7 +237,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-canvas)]">
+    <div className="glass-stage flex h-screen w-screen overflow-hidden">
       <SidebarNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}

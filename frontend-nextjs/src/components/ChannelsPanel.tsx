@@ -33,8 +33,8 @@ const STATUS_BADGE: Record<
 
 export function ChannelsPanel({ channels }: ChannelsPanelProps) {
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-[var(--bg-canvas)]">
-      <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-4">
+    <div className="flex h-full flex-col overflow-hidden bg-transparent">
+      <header className="liquid-panel border-b border-[var(--border-soft)] px-6 py-4">
         <h1 className="text-base font-semibold text-[var(--text-primary)]">
           Kanal Pesan &amp; Multi-Instance
         </h1>
@@ -51,7 +51,7 @@ export function ChannelsPanel({ channels }: ChannelsPanelProps) {
             return (
               <div
                 key={ch.id}
-                className="flex flex-col gap-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="liquid-card flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -82,7 +82,7 @@ export function ChannelsPanel({ channels }: ChannelsPanelProps) {
                 {ch.channel === "whatsapp_evolution" && (
                   <button
                     type="button"
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                    className="liquid-btn inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                   >
                     <QrCode className="h-3.5 w-3.5" strokeWidth={1.75} />
                     QR / Pairing

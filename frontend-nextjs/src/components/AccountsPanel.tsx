@@ -130,8 +130,8 @@ export function AccountsPanel({
     currentRole === "super_admin" || currentRole === "tenant_admin";
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-[var(--bg-canvas)]">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-4">
+    <div className="flex h-full flex-col overflow-hidden bg-transparent">
+      <header className="liquid-panel flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-soft)] px-6 py-4">
         <div>
           <h1 className="text-base font-semibold text-[var(--text-primary)]">
             Manajemen Akun &amp; Role (RBAC SaaS)
@@ -144,7 +144,7 @@ export function AccountsPanel({
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-2 text-xs font-medium text-white transition hover:bg-[var(--accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className="liquid-btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
             Tambah Akun
@@ -165,7 +165,7 @@ export function AccountsPanel({
             (role) => (
               <div
                 key={role}
-                className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5"
+                className="liquid-card rounded-2xl p-4"
               >
                 <span
                   className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium ${ROLE_META[role].badgeClass}`}
@@ -346,7 +346,7 @@ export function AccountsPanel({
         )}
 
         {/* Accounts table */}
-        <div className="overflow-x-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+        <div className="liquid-glass overflow-x-auto rounded-2xl">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] font-medium text-[var(--text-muted)]">

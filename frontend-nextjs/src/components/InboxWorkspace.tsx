@@ -74,7 +74,7 @@ export function InboxWorkspace({
   return (
     <div className="flex h-full min-h-0 flex-1 overflow-hidden">
       {/* Column 1: Thread list */}
-      <section className="flex w-80 shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+      <section className="liquid-panel flex w-80 shrink-0 flex-col border-r">
         <div className="space-y-2 border-b border-[var(--border-hairline)] p-3">
           <div className="relative">
             <Search
@@ -179,14 +179,14 @@ export function InboxWorkspace({
       </section>
 
       {/* Column 2: Chat stream */}
-      <section className="flex min-w-0 flex-1 flex-col bg-[var(--bg-canvas)]">
+      <section className="flex min-w-0 flex-1 flex-col bg-transparent">
         {!active ? (
           <div className="flex flex-1 items-center justify-center p-8 text-sm text-[var(--text-muted)]">
             Pilih percakapan di sebelah kiri untuk mulai meninjau atau membalas.
           </div>
         ) : (
           <>
-            <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4">
+            <header className="liquid-panel flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-soft)] px-4">
               <div className="min-w-0">
                 <h2 className="truncate text-sm font-semibold text-[var(--text-primary)]">
                   {active.customerName}
@@ -240,12 +240,12 @@ export function InboxWorkspace({
                     }`}
                   >
                     <div
-                      className={`max-w-[75%] rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed ${
+                      className={`max-w-[75%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                         isInbound
-                          ? "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                          ? "liquid-bubble-in text-[var(--text-primary)]"
                           : isBot
-                            ? "border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--text-primary)]"
-                            : "border-[var(--text-primary)] bg-[var(--text-primary)] text-white"
+                            ? "liquid-bubble-bot text-[var(--text-primary)]"
+                            : "liquid-btn-dark text-white"
                       }`}
                     >
                       <p className="whitespace-pre-wrap">{msg.body}</p>
@@ -282,7 +282,7 @@ export function InboxWorkspace({
 
             <form
               onSubmit={handleSubmit}
-              className="flex items-center gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3"
+              className="liquid-panel flex items-center gap-2 border-t border-[var(--border-soft)] p-3"
             >
               <input
                 type="text"
@@ -306,8 +306,8 @@ export function InboxWorkspace({
 
       {/* Column 3: RAG Guardrail inspector */}
       {active && (
-        <aside className="hidden w-72 shrink-0 flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)] xl:flex">
-          <div className="flex h-14 items-center gap-2 border-b border-[var(--border-hairline)] px-4">
+        <aside className="liquid-panel hidden w-72 shrink-0 flex-col border-l xl:flex">
+          <div className="flex h-14 items-center gap-2 border-b border-[var(--border-soft)] px-4">
             <ShieldCheck
               className="h-4 w-4 text-[var(--accent)]"
               strokeWidth={1.75}
