@@ -64,4 +64,24 @@ Route::prefix('v1')->group(function () {
     Route::get('/settings/prompt', fn () => response()->json(['data' => null]));
     Route::put('/settings/prompt', fn (Request $request) => response()->json(['updated' => true]));
     Route::get('/channels', fn () => response()->json(['data' => []]));
+
+    // --- CRUD Akun & Role (RBAC SaaS: super_admin, tenant_admin, cs_agent) ---
+    Route::get('/users', fn (Request $request) => response()->json([
+        'data' => [],
+        'tenant_id' => $request->query('tenant_id'),
+    ]));
+    Route::post('/users', fn (Request $request) => response()->json([
+        'created' => true,
+        'role' => $request->input('role', 'cs_agent'),
+        'tenant_id' => $request->input('tenant_id'),
+    ], 201));
+    Route::put('/users/{id}', fn (Request $request, int $id) => response()->json([
+        'id' => $id,
+        'updated' => true,
+        'custom_system_prompt' => $request->input('custom_system_prompt'),
+    ]));
+    Route::delete('/users/{id}', fn (int $id) => response()->json([
+        'id' => $id,
+        'deleted' => true,
+    ]));
 });

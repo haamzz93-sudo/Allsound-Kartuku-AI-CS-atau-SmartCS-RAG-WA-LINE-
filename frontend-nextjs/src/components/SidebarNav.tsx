@@ -6,10 +6,12 @@ import {
   SlidersHorizontal,
   PlugZap,
   Building2,
+  Users,
+  Shield,
 } from "lucide-react";
-import type { Tenant } from "@/lib/types";
+import type { Tenant, UserRole } from "@/lib/types";
 
-export type NavTab = "inbox" | "products" | "prompt" | "channels";
+export type NavTab = "inbox" | "products" | "prompt" | "channels" | "accounts";
 
 interface SidebarNavProps {
   activeTab: NavTab;
@@ -17,14 +19,47 @@ interface SidebarNavProps {
   tenants: Tenant[];
   activeTenantId: number;
   onSelectTenant: (tenantId: number) => void;
+  currentRole: UserRole;
+  onSelectRole: (role: UserRole) => void;
   needsAdminCount: number;
 }
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: typeof MessageSquare }[] = [
-  { id: "inbox", label: "Inbox", icon: MessageSquare },
-  { id: "products", label: "Produk", icon: Package },
-  { id: "prompt", label: "Prompt RAG", icon: SlidersHorizontal },
-  { id: "channels", label: "Kanal", icon: PlugZap },
+const NAV_ITEMS: {
+  id: NavTab;
+  label: string;
+  icon: typeof MessageSquare;
+  roles: UserRole[];
+}[] = [
+  {
+    id: "inbox",
+    label: "Inbox",
+    icon: MessageSquare,
+    roles: ["super_admin", "tenant_admin", "cs_agent"],
+  },
+  {
+    id: "products",
+    label: "Produk",
+    icon: Package,
+    roles: ["super_admin", "tenant_admin", "cs_agent"],
+  },
+  {
+    id: "prompt",
+    label: "Prompt RAG",
+    icon: SlidersHorizontal,
+    roles: ["super_admin", "tenant_admin"],
+  },
+  {
+    id: "channels",
+    label: "Kanal",
+    icon: PlugZap,
+    roles: ["super_admin", "tenant_admin"],
+  },
+  {
+    id: "accounts",
+    label: "Akun & Role",
+    icon: Users,
+    roles: ["super_admin", "tenant_admin"],
+  },
 ];
 
 export function SidebarNav({
@@ -33,8 +68,14 @@ export function SidebarNav({
   tenants,
   activeTenantId,
   onSelectTenant,
+  currentRole,
+  onSelectRole,
   needsAdminCount,
 }: SidebarNavProps) {
+  const allowedItems = NAV_ITEMS.filter((item) =>
+    item.roles.includes(currentRole)
+  );
+
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
       {/* Brand header — exactly one brand mark in viewport */}
@@ -53,31 +94,54 @@ export function SidebarNav({
       </div>
 
       {/* Multi-tenant SaaS selector */}
-      <div className="border-b border-[var(--border-hairline)] p-3">
-        <label
-          htmlFor="tenant-select"
-          className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]"
-        >
-          <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-          Ruang Toko (Tenant)
-        </label>
-        <select
-          id="tenant-select"
-          value={activeTenantId}
-          onChange={(e) => onSelectTenant(Number(e.target.value))}
-          className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-        >
-          {tenants.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
+      <div className="space-y-2.5 border-b border-[var(--border-hairline)] p-3">
+        <div>
+          <label
+            htmlFor="tenant-select"
+            className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]"
+          >
+            <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Ruang Toko (Tenant)
+          </label>
+          <select
+            id="tenant-select"
+            disabled={currentRole !== "super_admin"}
+            value={activeTenantId}
+            onChange={(e) => onSelectTenant(Number(e.target.value))}
+            className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] outline-none transition disabled:opacity-60 focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
+          >
+            {tenants.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="role-preview"
+            className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]"
+          >
+            <Shield className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Simulasi Role
+          </label>
+          <select
+            id="role-preview"
+            value={currentRole}
+            onChange={(e) => onSelectRole(e.target.value as UserRole)}
+            className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
+          >
+            <option value="super_admin">Super Admin (Platform)</option>
+            <option value="tenant_admin">Admin Toko (Tenant)</option>
+            <option value="cs_agent">Agen CS (Operator)</option>
+          </select>
+        </div>
       </div>
 
       {/* Navigation */}
       <nav className="flex-1 space-y-0.5 p-2" aria-label="Menu utama">
-        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+        {allowedItems.map(({ id, label, icon: Icon }) => {
           const isActive = activeTab === id;
           return (
             <button

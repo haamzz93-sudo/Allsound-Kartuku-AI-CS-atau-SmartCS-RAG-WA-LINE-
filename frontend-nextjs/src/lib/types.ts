@@ -1,5 +1,7 @@
 export type ChannelType = "whatsapp_evolution" | "whatsapp_cloud" | "line";
 
+export type UserRole = "super_admin" | "tenant_admin" | "cs_agent";
+
 export type ConversationMode = "BOT_ACTIVE" | "HUMAN_TAKEOVER" | "NEEDS_ADMIN";
 
 export type BotDecision =
@@ -7,6 +9,18 @@ export type BotDecision =
   | "SKIPPED_NOT_FOUND"
   | "SKIPPED_OUT_OF_STOCK"
   | "SKIPPED_HUMAN_MODE";
+
+export interface UserAccount {
+  id: number;
+  tenantId: number | null;
+  name: string;
+  email: string;
+  role: UserRole;
+  assignedInstance: string;
+  customSystemPrompt: string;
+  isActive: boolean;
+  lastLoginAt: string;
+}
 
 export interface Tenant {
   id: number;

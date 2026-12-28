@@ -3,6 +3,7 @@ import type {
   Conversation,
   Product,
   Tenant,
+  UserAccount,
 } from "./types";
 
 /**
@@ -278,5 +279,55 @@ export const SAMPLE_CHANNELS: ChannelConnection[] = [
     status: "connected",
     webhookUrl: "https://cs.example.com/api/webhooks/evolution",
     lastConnectedAt: "28 Des 2026, 17:45",
+  },
+];
+
+export const SAMPLE_USERS: UserAccount[] = [
+  {
+    id: 1,
+    tenantId: null,
+    name: "Ilham (Platform Owner)",
+    email: "ilham@smartcs.local",
+    role: "super_admin",
+    assignedInstance: "Semua Kanal",
+    customSystemPrompt: "",
+    isActive: true,
+    lastLoginAt: "28 Des 2026, 21:50",
+  },
+  {
+    id: 2,
+    tenantId: 1,
+    name: "Pak Anas (Allsound)",
+    email: "anas@allsound.tw",
+    role: "tenant_admin",
+    assignedInstance: "allsound-main",
+    customSystemPrompt:
+      "Gunakan sapaan Kak atau Pak/Bu secara sopan. Prioritaskan info stok dan harga dalam NT$ sesuai API Allsound.",
+    isActive: true,
+    lastLoginAt: "28 Des 2026, 20:15",
+  },
+  {
+    id: 3,
+    tenantId: 1,
+    name: "Nadia CS Taiwan",
+    email: "nadia@kartuku.tw",
+    role: "cs_agent",
+    assignedInstance: "kartuku-line-tw",
+    customSystemPrompt:
+      "Fokus memandu pengguna baru Kartuku Taiwan dengan langkah bernomor 1-2-3 yang pendek dan mudah diikuti.",
+    isActive: true,
+    lastLoginAt: "28 Des 2026, 21:05",
+  },
+  {
+    id: 4,
+    tenantId: 2,
+    name: "Admin Pilot Madiun",
+    email: "umkm@madiun.demo",
+    role: "tenant_admin",
+    assignedInstance: "umkm-madiun-01",
+    customSystemPrompt:
+      "Sertakan keterangan berat bersih, level pedas, dan estimasi daya tahan kemasan ekspor.",
+    isActive: true,
+    lastLoginAt: "28 Des 2026, 17:40",
   },
 ];

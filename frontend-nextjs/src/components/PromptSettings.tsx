@@ -2,38 +2,71 @@
 
 import { useState, useEffect } from "react";
 import { Save } from "lucide-react";
-import type { Tenant } from "@/lib/types";
+import type { Tenant, UserAccount } from "@/lib/types";
 
 interface PromptSettingsProps {
   tenant: Tenant;
-  onSave: (updated: Tenant) => void;
+  users: UserAccount[];
+  onSaveTenant: (updated: Tenant) => void;
+  onSaveUserPrompt: (userId: number, customSystemPrompt: string) => void;
 }
 
-export function PromptSettings({ tenant, onSave }: PromptSettingsProps) {
+export function PromptSettings({
+  tenant,
+  users,
+  onSaveTenant,
+  onSaveUserPrompt,
+}: PromptSettingsProps) {
+  const [target, setTarget] = useState<string>("tenant");
   const [prompt, setPrompt] = useState(tenant.systemPrompt);
   const [minSimilarity, setMinSimilarity] = useState(tenant.minSimilarity);
   const [replyDelayMs, setReplyDelayMs] = useState(tenant.replyDelayMs);
   const [skipOos, setSkipOos] = useState(tenant.skipWhenOutOfStock);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const tenantUsers = users.filter(
+    (u) => u.tenantId === tenant.id || u.tenantId === null
+  );
 
   useEffect(() => {
+    setTarget("tenant");
     setPrompt(tenant.systemPrompt);
     setMinSimilarity(tenant.minSimilarity);
     setReplyDelayMs(tenant.replyDelayMs);
     setSkipOos(tenant.skipWhenOutOfStock);
-    setSavedNotice(false);
+    setSavedNotice(null);
   }, [tenant]);
+
+  const handleTargetChange = (nextTarget: string) => {
+    setTarget(nextTarget);
+    setSavedNotice(null);
+    if (nextTarget === "tenant") {
+      setPrompt(tenant.systemPrompt);
+    } else {
+      const user = tenantUsers.find((u) => String(u.id) === nextTarget);
+      setPrompt(user?.customSystemPrompt || tenant.systemPrompt);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave({
-      ...tenant,
-      systemPrompt: prompt,
-      minSimilarity,
-      replyDelayMs,
-      skipWhenOutOfStock: skipOos,
-    });
-    setSavedNotice(true);
+    if (target === "tenant") {
+      onSaveTenant({
+        ...tenant,
+        systemPrompt: prompt,
+        minSimilarity,
+        replyDelayMs,
+        skipWhenOutOfStock: skipOos,
+      });
+      setSavedNotice("Prompt default tenant diperbarui (sesi lokal).");
+    } else {
+      const userId = Number(target);
+      const user = tenantUsers.find((u) => u.id === userId);
+      onSaveUserPrompt(userId, prompt);
+      setSavedNotice(
+        `Prompt khusus untuk ${user?.name ?? "akun"} diperbarui (sesi lokal).`
+      );
+    }
   };
 
   return (
@@ -43,8 +76,7 @@ export function PromptSettings({ tenant, onSave }: PromptSettingsProps) {
           Pengaturan System Prompt &amp; Guardrail RAG
         </h1>
         <p className="text-xs text-[var(--text-muted)]">
-          Pisahkan aturan gaya bahasa (System Prompt) dari fakta produk yang
-          disuplai RAG dan MySQL.
+          Atur prompt default per toko (tenant) atau override khusus per akun CS.
         </p>
       </header>
 
@@ -55,10 +87,34 @@ export function PromptSettings({ tenant, onSave }: PromptSettingsProps) {
         >
           <div>
             <label
+              htmlFor="prompt-target"
+              className="block text-xs font-semibold text-[var(--text-primary)]"
+            >
+              Target Konfigurasi Prompt
+            </label>
+            <select
+              id="prompt-target"
+              value={target}
+              onChange={(e) => handleTargetChange(e.target.value)}
+              className="mt-1.5 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--accent)] focus:bg-[var(--bg-surface)]"
+            >
+              <option value="tenant">
+                Default Tenant — {tenant.name}
+              </option>
+              {tenantUsers.map((u) => (
+                <option key={u.id} value={String(u.id)}>
+                  Override Akun — {u.name} ({u.assignedInstance})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
               htmlFor="system-prompt"
               className="block text-xs font-semibold text-[var(--text-primary)]"
             >
-              System Prompt CS ({tenant.name})
+              System Prompt CS
             </label>
             <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
               Instruksi gaya bahasa, sapaan, dan batasan jawaban bot.
@@ -69,83 +125,87 @@ export function PromptSettings({ tenant, onSave }: PromptSettingsProps) {
               value={prompt}
               onChange={(e) => {
                 setPrompt(e.target.value);
-                setSavedNotice(false);
+                setSavedNotice(null);
               }}
               className="mt-2 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm leading-relaxed text-[var(--text-primary)] outline-none focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:ring-2 focus:ring-[var(--accent)]/15"
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="min-sim"
-                className="block text-xs font-semibold text-[var(--text-primary)]"
-              >
-                Ambang Kemiripan Vektor (0.50 – 0.95)
-              </label>
-              <input
-                id="min-sim"
-                type="number"
-                step="0.01"
-                min="0.5"
-                max="0.95"
-                value={minSimilarity}
-                onChange={(e) => {
-                  setMinSimilarity(Number(e.target.value));
-                  setSavedNotice(false);
-                }}
-                className="mt-1.5 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 font-[family-name:var(--font-mono)] text-sm tabular-nums text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-              />
-            </div>
+          {target === "tenant" && (
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="min-sim"
+                    className="block text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    Ambang Kemiripan Vektor (0.50 – 0.95)
+                  </label>
+                  <input
+                    id="min-sim"
+                    type="number"
+                    step="0.01"
+                    min="0.5"
+                    max="0.95"
+                    value={minSimilarity}
+                    onChange={(e) => {
+                      setMinSimilarity(Number(e.target.value));
+                      setSavedNotice(null);
+                    }}
+                    className="mt-1.5 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 font-[family-name:var(--font-mono)] text-sm tabular-nums text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
 
-            <div>
-              <label
-                htmlFor="reply-delay"
-                className="block text-xs font-semibold text-[var(--text-primary)]"
-              >
-                Jeda Ketik Natural (ms)
-              </label>
-              <input
-                id="reply-delay"
-                type="number"
-                step="250"
-                min="500"
-                max="10000"
-                value={replyDelayMs}
-                onChange={(e) => {
-                  setReplyDelayMs(Number(e.target.value));
-                  setSavedNotice(false);
-                }}
-                className="mt-1.5 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 font-[family-name:var(--font-mono)] text-sm tabular-nums text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-              />
-            </div>
-          </div>
+                <div>
+                  <label
+                    htmlFor="reply-delay"
+                    className="block text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    Jeda Ketik Natural (ms)
+                  </label>
+                  <input
+                    id="reply-delay"
+                    type="number"
+                    step="250"
+                    min="500"
+                    max="10000"
+                    value={replyDelayMs}
+                    onChange={(e) => {
+                      setReplyDelayMs(Number(e.target.value));
+                      setSavedNotice(null);
+                    }}
+                    className="mt-1.5 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 font-[family-name:var(--font-mono)] text-sm tabular-nums text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+              </div>
 
-          <label className="flex items-start gap-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs">
-            <input
-              type="checkbox"
-              checked={skipOos}
-              onChange={(e) => {
-                setSkipOos(e.target.checked);
-                setSavedNotice(false);
-              }}
-              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
-            />
-            <span>
-              <strong className="block text-[var(--text-primary)]">
-                Jangan balas otomatis jika produk tidak ada atau stok 0
-              </strong>
-              <span className="text-[var(--text-secondary)]">
-                Chat akan ditandai sebagai Perlu Admin agar tim toko bisa
-                menindaklanjuti secara manual.
-              </span>
-            </span>
-          </label>
+              <label className="flex items-start gap-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs">
+                <input
+                  type="checkbox"
+                  checked={skipOos}
+                  onChange={(e) => {
+                    setSkipOos(e.target.checked);
+                    setSavedNotice(null);
+                  }}
+                  className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                />
+                <span>
+                  <strong className="block text-[var(--text-primary)]">
+                    Jangan balas otomatis jika produk tidak ada atau stok 0
+                  </strong>
+                  <span className="text-[var(--text-secondary)]">
+                    Chat akan ditandai sebagai Perlu Admin agar tim toko bisa
+                    menindaklanjuti secara manual.
+                  </span>
+                </span>
+              </label>
+            </>
+          )}
 
           <div className="flex items-center justify-between pt-1">
             {savedNotice ? (
               <span className="text-xs font-medium text-[var(--accent)]">
-                Pengaturan diperbarui di sesi pratinjau lokal.
+                {savedNotice}
               </span>
             ) : (
               <span />
