@@ -8,6 +8,7 @@ import { ProductCatalog } from "@/components/ProductCatalog";
 import { PromptSettings } from "@/components/PromptSettings";
 import { ChannelsPanel } from "@/components/ChannelsPanel";
 import { AccountsPanel } from "@/components/AccountsPanel";
+import { EnvConfigPanel } from "@/components/EnvConfigPanel";
 import type {
   BotDecision,
   ChannelConnection,
@@ -312,6 +313,9 @@ export default function DashboardPage() {
             onUpdate={handleUpdateUser}
             onDelete={handleDeleteUser}
           />
+        )}
+        {activeTab === "env" && currentUser.role === "super_admin" && (
+          <EnvConfigPanel />
         )}
       </main>
     </div>

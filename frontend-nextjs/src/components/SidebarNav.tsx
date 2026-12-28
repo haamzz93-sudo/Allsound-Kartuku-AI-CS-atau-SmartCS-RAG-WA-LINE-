@@ -10,11 +10,18 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  KeyRound,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import type { Tenant, UserAccount, UserRole } from "@/lib/types";
 
-export type NavTab = "inbox" | "products" | "prompt" | "channels" | "accounts";
+export type NavTab =
+  | "inbox"
+  | "products"
+  | "prompt"
+  | "channels"
+  | "accounts"
+  | "env";
 
 interface SidebarNavProps {
   activeTab: NavTab;
@@ -70,6 +77,12 @@ const NAV_ITEMS: {
     label: "Akun & Role",
     icon: Users,
     roles: ["super_admin", "tenant_admin"],
+  },
+  {
+    id: "env",
+    label: "Env & API",
+    icon: KeyRound,
+    roles: ["super_admin"],
   },
 ];
 
