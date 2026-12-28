@@ -1,0 +1,26 @@
+# Dependencies & Build Artifacts
+node_modules/
+frontend-nextjs/.next/
+frontend-nextjs/out/
+backend-laravel/vendor/
+*.log
+
+# Environment & Secrets (NEVER commit real keys!)
+.env
+.env.local
+.env.*.local
+frontend-nextjs/.env.local
+backend-laravel/.env
+
+# Persistent Docker Volumes / Runtime Data
+storage/mysql/
+storage/redis/
+storage/qdrant/
+storage/evolution/
+evolution-api/instances/
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
