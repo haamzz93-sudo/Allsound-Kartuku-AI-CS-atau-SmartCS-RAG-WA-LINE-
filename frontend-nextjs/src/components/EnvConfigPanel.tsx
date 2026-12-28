@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   Check,
+  ChevronDown,
   Code2,
   Copy,
   ExternalLink,
@@ -10,6 +11,7 @@ import {
   EyeOff,
   Pencil,
   Plus,
+  RefreshCw,
   Trash2,
   X,
 } from "lucide-react";
@@ -22,8 +24,24 @@ interface EnvEntry {
   category: string;
   label: string;
   howToGet: string;
+  steps: string[];
   setupUrl?: string;
   isSecret: boolean;
+  canGenerate?: "hex" | "laravel_key" | "password";
+}
+
+function generateSecretValue(mode: "hex" | "laravel_key" | "password"): string {
+  const bytes = new Uint8Array(mode === "password" ? 18 : 32);
+  crypto.getRandomValues(bytes);
+  if (mode === "laravel_key") {
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return `base64:${btoa(bin)}`;
+  }
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, mode === "password" ? 24 : 32);
 }
 
 export function EnvConfigPanel() {
@@ -35,6 +53,7 @@ export function EnvConfigPanel() {
 
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
+  const [expandedGuides, setExpandedGuides] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const [showRaw, setShowRaw] = useState(false);
@@ -124,6 +143,26 @@ export function EnvConfigPanel() {
     setNewKey("");
     setNewValue("");
     setShowAddForm(false);
+  };
+
+  const handleGenerate = async (entry: EnvEntry) => {
+    if (!entry.canGenerate) return;
+    const generated = generateSecretValue(entry.canGenerate);
+    setNotice(null);
+    setError(null);
+    const res = await fetch("/api/env", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: entry.key, value: generated }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error ?? "Gagal men-generate nilai acak.");
+      return;
+    }
+    setEntries(data.entries ?? []);
+    setRawEnv(data.rawEnv ?? "");
+    setNotice(`${entry.key} berhasil di-generate acak dan disimpan ke .env.`);
   };
 
   const handleSaveEdit = async (key: string) => {
@@ -369,23 +408,46 @@ export function EnvConfigPanel() {
                         </span>
                       </div>
 
-                      <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                        {item.howToGet}
+                      <div className="flex flex-wrap items-center gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                        <span>{item.howToGet}</span>
                         {item.setupUrl && (
-                          <>
-                            {" "}
-                            <a
-                              href={item.setupUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-0.5 font-medium text-[var(--accent)] hover:underline"
-                            >
-                              Buka console
-                              <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
-                            </a>
-                          </>
+                          <a
+                            href={item.setupUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-0.5 font-medium text-[var(--accent)] hover:underline"
+                          >
+                            Buka console
+                            <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                          </a>
                         )}
-                      </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedGuides((prev) => ({
+                              ...prev,
+                              [item.key]: !prev[item.key],
+                            }))
+                          }
+                          className="inline-flex items-center gap-0.5 rounded-md border border-white/80 bg-white/55 px-2 py-0.5 text-[10px] font-medium text-[var(--text-primary)] hover:bg-white/85"
+                        >
+                          Cara ambil &amp; setup
+                          <ChevronDown
+                            className={`h-3 w-3 transition-transform ${
+                              expandedGuides[item.key] ? "rotate-180" : ""
+                            }`}
+                            strokeWidth={1.75}
+                          />
+                        </button>
+                      </div>
+
+                      {expandedGuides[item.key] && (
+                        <ol className="animate-dropdown-in mt-1.5 list-decimal space-y-1 rounded-xl border border-white/85 bg-white/60 py-2.5 pl-7 pr-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                          {item.steps.map((step, idx) => (
+                            <li key={idx}>{step}</li>
+                          ))}
+                        </ol>
+                      )}
 
                       {isEditing ? (
                         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -424,6 +486,17 @@ export function EnvConfigPanel() {
 
                     {!isEditing && (
                       <div className="flex shrink-0 items-center gap-1">
+                        {item.canGenerate && (
+                          <button
+                            type="button"
+                            onClick={() => handleGenerate(item)}
+                            title="Generate nilai acak aman otomatis"
+                            className="liquid-btn inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[var(--accent)]"
+                          >
+                            <RefreshCw className="h-3 w-3" strokeWidth={1.75} />
+                            Generate
+                          </button>
+                        )}
                         {item.isSecret && item.value && (
                           <button
                             type="button"
