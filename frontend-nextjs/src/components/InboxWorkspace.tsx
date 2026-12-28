@@ -31,6 +31,14 @@ const CHANNEL_LABEL: Record<Conversation["channel"], string> = {
   line: "LINE",
 };
 
+function getInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
 export function InboxWorkspace({
   conversations,
   selectedId,
@@ -119,38 +127,49 @@ export function InboxWorkspace({
                   key={conv.id}
                   type="button"
                   onClick={() => onSelect(conv.id)}
-                  className={`flex w-full flex-col gap-1 px-3.5 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${
+                  className={`flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${
                     isSelected
                       ? "bg-[var(--accent-soft)]/70"
                       : "hover:bg-[var(--bg-canvas)]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium text-[var(--text-primary)]">
-                      {conv.customerName}
-                    </span>
-                    <span className="tabular-nums shrink-0 text-[11px] text-[var(--text-muted)]">
-                      {conv.lastMessageAt}
-                    </span>
+                  <div
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold ${
+                      isSelected
+                        ? "border-[var(--accent)]/30 bg-[var(--bg-surface)] text-[var(--accent)]"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {getInitials(conv.customerName)}
                   </div>
-                  <p className="truncate text-xs text-[var(--text-secondary)]">
-                    {lastMsg ? lastMsg.body : "Belum ada pesan"}
-                  </p>
-                  <div className="mt-0.5 flex items-center gap-1.5">
-                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-medium text-[var(--text-secondary)]">
-                      {CHANNEL_LABEL[conv.channel]}
-                    </span>
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                        conv.mode === "NEEDS_ADMIN"
-                          ? "bg-[var(--warn-bg)] text-[var(--warn-ink)]"
-                          : conv.mode === "BOT_ACTIVE"
-                            ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                            : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
-                      }`}
-                    >
-                      {MODE_LABEL[conv.mode]}
-                    </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-medium text-[var(--text-primary)]">
+                        {conv.customerName}
+                      </span>
+                      <span className="tabular-nums shrink-0 text-[11px] text-[var(--text-muted)]">
+                        {conv.lastMessageAt}
+                      </span>
+                    </div>
+                    <p className="truncate text-xs text-[var(--text-secondary)]">
+                      {lastMsg ? lastMsg.body : "Belum ada pesan"}
+                    </p>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-medium text-[var(--text-secondary)]">
+                        {CHANNEL_LABEL[conv.channel]}
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                          conv.mode === "NEEDS_ADMIN"
+                            ? "bg-[var(--warn-bg)] text-[var(--warn-ink)]"
+                            : conv.mode === "BOT_ACTIVE"
+                              ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                              : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        {MODE_LABEL[conv.mode]}
+                      </span>
+                    </div>
                   </div>
                 </button>
               );

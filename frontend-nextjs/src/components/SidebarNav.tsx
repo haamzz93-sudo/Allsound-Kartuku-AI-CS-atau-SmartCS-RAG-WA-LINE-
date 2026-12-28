@@ -9,6 +9,7 @@ import {
   Users,
   Shield,
 } from "lucide-react";
+import { CustomSelect } from "@/components/CustomSelect";
 import type { Tenant, UserRole } from "@/lib/types";
 
 export type NavTab = "inbox" | "products" | "prompt" | "channels" | "accounts";
@@ -103,19 +104,17 @@ export function SidebarNav({
             <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
             Ruang Toko (Tenant)
           </label>
-          <select
+          <CustomSelect
             id="tenant-select"
             disabled={currentRole !== "super_admin"}
-            value={activeTenantId}
-            onChange={(e) => onSelectTenant(Number(e.target.value))}
-            className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] outline-none transition disabled:opacity-60 focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-          >
-            {tenants.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+            value={String(activeTenantId)}
+            onChange={(val) => onSelectTenant(Number(val))}
+            options={tenants.map((t) => ({
+              value: String(t.id),
+              label: t.name,
+              hint: t.slug,
+            }))}
+          />
         </div>
 
         <div>
@@ -126,16 +125,28 @@ export function SidebarNav({
             <Shield className="h-3.5 w-3.5" strokeWidth={1.75} />
             Simulasi Role
           </label>
-          <select
+          <CustomSelect
             id="role-preview"
             value={currentRole}
-            onChange={(e) => onSelectRole(e.target.value as UserRole)}
-            className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-          >
-            <option value="super_admin">Super Admin (Platform)</option>
-            <option value="tenant_admin">Admin Toko (Tenant)</option>
-            <option value="cs_agent">Agen CS (Operator)</option>
-          </select>
+            onChange={(val) => onSelectRole(val as UserRole)}
+            options={[
+              {
+                value: "super_admin",
+                label: "Super Admin (Platform)",
+                hint: "Semua tenant & akun",
+              },
+              {
+                value: "tenant_admin",
+                label: "Admin Toko (Tenant)",
+                hint: "Kelola 1 ruang toko",
+              },
+              {
+                value: "cs_agent",
+                label: "Agen CS (Operator)",
+                hint: "Inbox & katalog read-only",
+              },
+            ]}
+          />
         </div>
       </div>
 

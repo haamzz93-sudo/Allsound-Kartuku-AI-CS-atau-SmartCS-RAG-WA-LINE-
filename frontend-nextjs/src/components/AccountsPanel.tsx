@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Pencil, Trash2, X, Check } from "lucide-react";
+import { CustomSelect } from "@/components/CustomSelect";
 import type { Tenant, UserAccount, UserRole } from "@/lib/types";
 
 interface AccountsPanelProps {
@@ -227,43 +228,55 @@ export function AccountsPanel({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text-primary)]">
+                <label className="mb-1 block text-xs font-medium text-[var(--text-primary)]">
                   Role Akses
                 </label>
-                <select
+                <CustomSelect
                   value={form.role}
-                  onChange={(e) =>
-                    setForm({ ...form, role: e.target.value as UserRole })
+                  onChange={(val) =>
+                    setForm({ ...form, role: val as UserRole })
                   }
-                  className="mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs outline-none focus:border-[var(--accent)] focus:bg-[var(--bg-surface)]"
-                >
-                  {currentRole === "super_admin" && (
-                    <option value="super_admin">Super Admin (Platform)</option>
-                  )}
-                  <option value="tenant_admin">Admin Toko (Tenant Admin)</option>
-                  <option value="cs_agent">Agen CS (Operator)</option>
-                </select>
+                  options={[
+                    ...(currentRole === "super_admin"
+                      ? [
+                          {
+                            value: "super_admin",
+                            label: "Super Admin (Platform)",
+                            hint: "Akses seluruh tenant",
+                          },
+                        ]
+                      : []),
+                    {
+                      value: "tenant_admin",
+                      label: "Admin Toko (Tenant Admin)",
+                      hint: "Kelola akun & prompt tokonya",
+                    },
+                    {
+                      value: "cs_agent",
+                      label: "Agen CS (Operator)",
+                      hint: "Inbox & katalog read-only",
+                    },
+                  ]}
+                />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text-primary)]">
+                <label className="mb-1 block text-xs font-medium text-[var(--text-primary)]">
                   Ruang Toko (Tenant)
                 </label>
-                <select
+                <CustomSelect
                   disabled={
                     form.role === "super_admin" || currentRole !== "super_admin"
                   }
-                  value={form.tenantId ?? activeTenantId}
-                  onChange={(e) =>
-                    setForm({ ...form, tenantId: Number(e.target.value) })
+                  value={String(form.tenantId ?? activeTenantId)}
+                  onChange={(val) =>
+                    setForm({ ...form, tenantId: Number(val) })
                   }
-                  className="mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs outline-none disabled:opacity-50 focus:border-[var(--accent)] focus:bg-[var(--bg-surface)]"
-                >
-                  {tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
+                  options={tenants.map((t) => ({
+                    value: String(t.id),
+                    label: t.name,
+                    hint: t.slug,
+                  }))}
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--text-primary)]">

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Save } from "lucide-react";
+import { CustomSelect } from "@/components/CustomSelect";
 import type { Tenant, UserAccount } from "@/lib/types";
 
 interface PromptSettingsProps {
@@ -92,21 +93,25 @@ export function PromptSettings({
             >
               Target Konfigurasi Prompt
             </label>
-            <select
-              id="prompt-target"
-              value={target}
-              onChange={(e) => handleTargetChange(e.target.value)}
-              className="mt-1.5 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--accent)] focus:bg-[var(--bg-surface)]"
-            >
-              <option value="tenant">
-                Default Tenant — {tenant.name}
-              </option>
-              {tenantUsers.map((u) => (
-                <option key={u.id} value={String(u.id)}>
-                  Override Akun — {u.name} ({u.assignedInstance})
-                </option>
-              ))}
-            </select>
+            <div className="mt-1.5">
+              <CustomSelect
+                id="prompt-target"
+                value={target}
+                onChange={handleTargetChange}
+                options={[
+                  {
+                    value: "tenant",
+                    label: `Default Tenant — ${tenant.name}`,
+                    hint: "Berlaku untuk seluruh instance tanpa override",
+                  },
+                  ...tenantUsers.map((u) => ({
+                    value: String(u.id),
+                    label: `Override Akun — ${u.name}`,
+                    hint: `${u.role} · ${u.assignedInstance || "tanpa instance"}`,
+                  })),
+                ]}
+              />
+            </div>
           </div>
 
           <div>
