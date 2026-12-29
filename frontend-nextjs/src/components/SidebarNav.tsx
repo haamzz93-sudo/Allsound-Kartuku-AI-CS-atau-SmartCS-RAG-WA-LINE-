@@ -117,9 +117,11 @@ export function SidebarNav({
       >
         {!collapsed && (
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="liquid-btn-dark flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-semibold text-white">
-              SC
-            </div>
+            <img
+              src="/images/smartcs-logo.jpg"
+              alt="Logo SmartCS RAG"
+              className="h-8 w-8 shrink-0 rounded-xl border border-white/80 object-cover shadow-sm"
+            />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">
                 SmartCS RAG

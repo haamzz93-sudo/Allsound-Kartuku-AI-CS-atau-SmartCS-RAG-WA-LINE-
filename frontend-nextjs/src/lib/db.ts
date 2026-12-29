@@ -149,6 +149,16 @@ function initSchema(db: DatabaseSync) {
       status TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS password_change_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      email TEXT NOT NULL,
+      new_password_hash TEXT NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL
+    );
   `);
 
   // Seed contoh gaya bahasa awal (Indonesia, Jawa, Mandarin Taiwan, Campuran)
@@ -851,4 +861,94 @@ export function getRecentNotifications(limit = 30) {
       status: String(r.status),
       createdAt: String(r.created_at),
     }));
+}
+
+export function createPasswordChangeRequest(input: {
+  email: string;
+  newPassword: string;
+  reason: string;
+}): { ok: boolean; error?: string } {
+  const db = getDb();
+  const user = db
+    .prepare("SELECT id, email, is_active FROM users WHERE lower(email) = lower(?)")
+    .get(input.email.trim());
+  if (!user || Number(user.is_active) !== 1) {
+    return { ok: false, error: "Akun tidak ditemukan atau sedang nonaktif." };
+  }
+  const hashed = hashPassword(input.newPassword);
+  const createdAt = new Date().toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  db.prepare(
+    "INSERT INTO password_change_requests (user_id, email, new_password_hash, reason, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)"
+  ).run(Number(user.id), String(user.email), hashed, input.reason.trim(), createdAt);
+  return { ok: true };
+}
+
+export function listPasswordChangeRequests(tenantId: number | null) {
+  const db = getDb();
+  const sql =
+    tenantId === null
+      ? `SELECT p.id, p.user_id, p.email, p.reason, p.status, p.created_at, u.name AS user_name, u.tenant_id
+         FROM password_change_requests p
+         LEFT JOIN users u ON u.id = p.user_id
+         ORDER BY p.id DESC LIMIT 30`
+      : `SELECT p.id, p.user_id, p.email, p.reason, p.status, p.created_at, u.name AS user_name, u.tenant_id
+         FROM password_change_requests p
+         LEFT JOIN users u ON u.id = p.user_id
+         WHERE u.tenant_id = ?
+         ORDER BY p.id DESC LIMIT 30`;
+  const rows = tenantId === null ? db.prepare(sql).all() : db.prepare(sql).all(tenantId);
+  return rows.map((r) => ({
+    id: Number(r.id),
+    userId: Number(r.user_id),
+    userName: String(r.user_name ?? r.email),
+    email: String(r.email),
+    reason: String(r.reason ?? ""),
+    status: String(r.status) as "pending" | "approved" | "rejected",
+    createdAt: String(r.created_at),
+  }));
+}
+
+export function resolvePasswordChangeRequest(
+  requestId: number,
+  action: "approve" | "reject",
+  adminTenantId: number | null
+): { ok: boolean; error?: string } {
+  const db = getDb();
+  const reqRow = db
+    .prepare(
+      `SELECT p.*, u.tenant_id FROM password_change_requests p
+       LEFT JOIN users u ON u.id = p.user_id
+       WHERE p.id = ?`
+    )
+    .get(requestId);
+  if (!reqRow) return { ok: false, error: "Request tidak ditemukan." };
+  if (String(reqRow.status) !== "pending") {
+    return { ok: false, error: "Request sudah diproses sebelumnya." };
+  }
+  if (adminTenantId !== null && Number(reqRow.tenant_id) !== adminTenantId) {
+    return { ok: false, error: "Tidak berhak memproses akun tenant lain." };
+  }
+  if (action === "approve") {
+    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+      String(reqRow.new_password_hash),
+      Number(reqRow.user_id)
+    );
+    // Invalidate existing sessions for security when password changes
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(
+      Number(reqRow.user_id)
+    );
+    db.prepare("UPDATE password_change_requests SET status = 'approved' WHERE id = ?").run(
+      requestId
+    );
+  } else {
+    db.prepare("UPDATE password_change_requests SET status = 'rejected' WHERE id = ?").run(
+      requestId
+    );
+  }
+  return { ok: true };
 }

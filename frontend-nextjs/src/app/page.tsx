@@ -1,5 +1,20 @@
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, MessageSquare, Layers } from "lucide-react";
+import {
+  ArrowRight,
+  ShieldCheck,
+  MessageSquare,
+  Layers,
+  Sparkles,
+  Database,
+  Bell,
+  QrCode,
+  Globe,
+  Cpu,
+  Lock,
+  Zap,
+  CheckCircle2,
+} from "lucide-react";
+import { LiveChatDemo } from "@/components/LiveChatDemo";
 
 const FEATURES = [
   {
@@ -10,25 +25,51 @@ const FEATURES = [
   {
     icon: MessageSquare,
     title: "Multi-Kanal WhatsApp & LINE",
-    body: "Arsitektur adapter memisahkan kanal pesan dari mesin RAG. Mulai dari Evolution API di WhatsApp dan siap diperluas ke LINE Messenger Taiwan.",
+    body: "Arsitektur adapter memisahkan kanal pesan dari mesin RAG. Berjalan di WhatsApp (wa-bridge / Evolution API) dan siap terhubung ke LINE Official Account mitra.",
   },
   {
     icon: Layers,
     title: "Siap SaaS & RBAC",
-    body: "Isolasi data berbasis tenant_id dengan tiga peran terpisah (Super Admin, Admin Toko, dan Agen CS) serta override system prompt per akun.",
+    body: "Isolasi data berbasis tenant_id dengan tiga peran terpisah (Super Admin, Admin Toko, dan Agen CS), training gaya bahasa multibahasa, dan persetujuan ubah password.",
   },
+];
+
+const ECOSYSTEM_BADGES = [
+  { label: "WhatsApp", icon: MessageSquare },
+  { label: "LINE OA", icon: Globe },
+  { label: "Gemini AI", icon: Sparkles },
+  { label: "Vector RAG", icon: Cpu },
+  { label: "Stock Guard", icon: ShieldCheck },
+  { label: "SQLite / MySQL", icon: Database },
+  { label: "Alert CS", icon: Bell },
+  { label: "QR Pairing", icon: QrCode },
+  { label: "API Auth", icon: Lock },
+  { label: "24/7 VPS", icon: Zap },
 ];
 
 export default function LandingPage() {
   return (
-    <div className="glass-stage flex min-h-screen w-screen flex-col overflow-y-auto">
+    <div className="relative flex min-h-screen w-screen flex-col overflow-x-hidden overflow-y-auto bg-[#f6f8f8]">
+      {/* Nano Banana Liquid Glass Ribbon Backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-cover bg-center opacity-70"
+        style={{ backgroundImage: "url('/images/glass-backdrop.jpg')" }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-gradient-to-b from-white/55 via-white/35 to-[#eef3f2]/80"
+      />
+
       {/* Top Bar */}
-      <header className="sticky top-0 z-20 px-5 pt-4">
+      <header className="sticky top-0 z-20 px-4 pt-4 sm:px-6">
         <div className="liquid-glass mx-auto flex h-14 max-w-5xl items-center justify-between rounded-2xl px-4">
           <div className="flex items-center gap-2.5">
-            <div className="liquid-btn-dark flex h-8 w-8 items-center justify-center rounded-xl text-xs font-semibold text-white">
-              SC
-            </div>
+            <img
+              src="/images/smartcs-logo.jpg"
+              alt="Logo SmartCS RAG"
+              className="h-9 w-9 rounded-xl border border-white/80 object-cover shadow-sm"
+            />
             <div className="leading-tight">
               <p className="text-sm font-semibold text-[var(--text-primary)]">
                 SmartCS RAG
@@ -40,33 +81,44 @@ export default function LandingPage() {
           </div>
           <Link
             href="/login"
-            className="liquid-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className="group liquid-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
             Masuk
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <ArrowRight
+              className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1"
+              strokeWidth={1.75}
+            />
           </Link>
         </div>
       </header>
 
       {/* Hero */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-14">
+      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-12 sm:px-6 sm:py-16">
         <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-7">
+          <div className="animate-panel-fade space-y-5 lg:col-span-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/90 bg-white/70 px-3 py-1 text-[11px] font-medium text-[var(--accent)] shadow-sm backdrop-blur-md">
+              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
+              Indonesia · Jawa · Mandarin Taiwan
+            </div>
+
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:text-4xl">
               Layanan pelanggan otomatis berbasis RAG untuk WhatsApp &amp; LINE.
             </h1>
             <p className="max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
               Dashboard web bergaya WhatsApp Web yang terhubung langsung ke API
-              produk mitra, membalas pertanyaan pelanggan secara akurat, dan
-              menandai chat stok kosong agar ditangani admin.
+              produk mitra, membalas chat pelanggan dengan gaya bahasa toko
+              sendiri, dan menandai stok kosong agar ditangani admin.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 href="/login"
-                className="liquid-btn-primary inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                className="group liquid-btn-primary inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               >
                 Masuk ke Dashboard
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                  strokeWidth={1.75}
+                />
               </Link>
               <Link
                 href="/dashboard"
@@ -77,50 +129,41 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Crisp single-exchange chat preview */}
-          <div className="lg:col-span-5">
-            <div className="liquid-glass space-y-3 rounded-2xl p-5">
-              <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-3">
-                <div>
-                  <p className="text-xs font-semibold text-[var(--text-primary)]">
-                    Contoh Alur Balasan RAG
-                  </p>
-                  <p className="font-[family-name:var(--font-mono)] text-[10px] text-[var(--text-muted)]">
-                    WA · allsound-main
-                  </p>
-                </div>
-                <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent)]">
-                  Bot Aktif
-                </span>
-              </div>
+          {/* Animated Live Chat Demo */}
+          <div className="animate-float-slow lg:col-span-6">
+            <LiveChatDemo />
+          </div>
+        </section>
 
-              <div className="flex flex-col items-start">
-                <div className="liquid-bubble-in max-w-[88%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed text-[var(--text-primary)]">
-                  Kak, charger USB-C 20W kode AS-CHG-20W masih ready?
-                </div>
-                <span className="mt-1 px-1 text-[10px] text-[var(--text-muted)]">
-                  Pelanggan · 21:14
-                </span>
+        {/* 10 Floating Ecosystem Badges */}
+        <section className="mt-12">
+          <p className="mb-3 text-center text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+            Komponen Terintegrasi
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {ECOSYSTEM_BADGES.map(({ label, icon: Icon }, idx) => (
+              <div
+                key={label}
+                className={`liquid-card inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] ${
+                  idx % 2 === 0 ? "animate-float-slow" : "animate-float-alt"
+                }`}
+                style={{ animationDelay: `${idx * 0.25}s` }}
+              >
+                <Icon
+                  className="h-3.5 w-3.5 text-[var(--accent)]"
+                  strokeWidth={1.75}
+                />
+                <span>{label}</span>
               </div>
-
-              <div className="flex flex-col items-end">
-                <div className="liquid-bubble-bot max-w-[90%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed text-[var(--text-primary)]">
-                  Halo Kak, AS-CHG-20W ready 18 unit dengan harga NT$ 290. Mau
-                  dibantu catat pesanannya?
-                </div>
-                <span className="mt-1 px-1 text-[10px] text-[var(--text-muted)]">
-                  Bot RAG · Skor 0.91
-                </span>
-              </div>
-            </div>
+            ))}
           </div>
         </section>
 
         {/* Core capabilities */}
-        <section className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <section className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-3">
           {FEATURES.map(({ icon: Icon, title, body }) => (
             <div key={title} className="liquid-card rounded-2xl p-5">
-              <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/80 bg-white/60 text-[var(--accent)]">
+              <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/80 bg-white/70 text-[var(--accent)]">
                 <Icon className="h-4 w-4" strokeWidth={1.75} />
               </div>
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -134,7 +177,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="px-5 pb-6 text-center text-[11px] text-[var(--text-muted)]">
+      <footer className="relative z-10 px-5 pb-6 text-center text-[11px] text-[var(--text-muted)]">
         SmartCS RAG · Allsound &amp; Kartuku Taiwan · Multi-Tenant Console
       </footer>
     </div>

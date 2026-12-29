@@ -1,9 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, Pencil, Trash2, X, Check } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, Pencil, Trash2, X, Check, KeyRound } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import type { Tenant, UserAccount, UserRole } from "@/lib/types";
+
+interface PasswordRequestItem {
+  id: number;
+  userId: number;
+  userName: string;
+  email: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+}
 
 interface AccountsPanelProps {
   users: UserAccount[];
@@ -66,6 +76,45 @@ export function AccountsPanel({
     EMPTY_FORM(activeTenantId)
   );
   const [notice, setNotice] = useState<string | null>(null);
+  const [pwRequests, setPwRequests] = useState<PasswordRequestItem[]>([]);
+
+  const canManage =
+    currentRole === "super_admin" || currentRole === "tenant_admin";
+
+  useEffect(() => {
+    if (!canManage) return;
+    let cancelled = false;
+    fetch("/api/auth/password-requests", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((json: { data?: PasswordRequestItem[] }) => {
+        if (!cancelled) setPwRequests(json.data ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canManage]);
+
+  const handlePwAction = async (id: number, action: "approve" | "reject") => {
+    const res = await fetch(`/api/auth/password-requests/${id}/action`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    if (!res.ok) return;
+    setPwRequests((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? { ...r, status: action === "approve" ? "approved" : "rejected" }
+          : r
+      )
+    );
+    setNotice(
+      action === "approve"
+        ? "Permintaan ubah password DISETUJUI (ACC). Sesi lama user di-logout otomatis."
+        : "Permintaan ubah password ditolak."
+    );
+  };
 
   const visibleUsers =
     currentRole === "super_admin"
@@ -126,9 +175,6 @@ export function AccountsPanel({
     setEditingId(null);
   };
 
-  const canManage =
-    currentRole === "super_admin" || currentRole === "tenant_admin";
-
   return (
     <div className="flex h-full flex-col overflow-hidden bg-transparent">
       <header className="liquid-panel flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-soft)] px-6 py-4">
@@ -157,6 +203,73 @@ export function AccountsPanel({
           <div className="rounded-md border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs text-[var(--accent)]">
             {notice}
           </div>
+        )}
+
+        {/* Password change approval queue (synced with /login request form) */}
+        {canManage && pwRequests.length > 0 && (
+          <section className="liquid-glass rounded-2xl p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.75} />
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Permintaan Ubah Password
+              </h2>
+              <span className="rounded bg-[var(--warn-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warn-ink)]">
+                {pwRequests.filter((r) => r.status === "pending").length} Menunggu
+              </span>
+            </div>
+            <div className="space-y-2">
+              {pwRequests.map((req) => (
+                <div
+                  key={req.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/80 bg-white/55 px-3.5 py-2.5 text-xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-[var(--text-primary)]">
+                      {req.userName}{" "}
+                      <span className="font-normal text-[var(--text-muted)]">
+                        ({req.email}) · {req.createdAt}
+                      </span>
+                    </p>
+                    {req.reason && (
+                      <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                        Alasan: {req.reason}
+                      </p>
+                    )}
+                  </div>
+                  {req.status === "pending" ? (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handlePwAction(req.id, "approve")}
+                        className="liquid-btn-primary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                      >
+                        <Check className="h-3 w-3" strokeWidth={2} />
+                        ACC
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePwAction(req.id, "reject")}
+                        className="liquid-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--danger-ink)]"
+                      >
+                        <X className="h-3 w-3" strokeWidth={2} />
+                        Tolak
+                      </button>
+                    </div>
+                  ) : (
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                        req.status === "approved"
+                          ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                          : "bg-[var(--danger-bg)] text-[var(--danger-ink)]"
+                      }`}
+                    >
+                      {req.status === "approved" ? "Disetujui" : "Ditolak"}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
         )}
 
         {/* Role summary strip */}

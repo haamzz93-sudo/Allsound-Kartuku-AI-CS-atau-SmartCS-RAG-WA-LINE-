@@ -284,6 +284,47 @@ button:not(:disabled):active {
   }
 }
 
+@keyframes typingDot {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes floatAlt {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1deg);
+  }
+}
+
+.typing-dot {
+  animation: typingDot 1.2s ease-in-out infinite;
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+.animate-float-alt {
+  animation: floatAlt 7s ease-in-out infinite;
+}
+
 .animate-dropdown-in {
   animation: dropdownIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
@@ -299,7 +340,10 @@ button:not(:disabled):active {
 @media (prefers-reduced-motion: reduce) {
   .animate-dropdown-in,
   .animate-msg-in,
-  .animate-panel-fade {
+  .animate-panel-fade,
+  .animate-float-slow,
+  .animate-float-alt,
+  .typing-dot {
     animation: none;
   }
   button,
