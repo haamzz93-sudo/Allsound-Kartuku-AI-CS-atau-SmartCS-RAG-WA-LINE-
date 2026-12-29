@@ -17,7 +17,12 @@ import {
   X,
   Building2,
 } from "lucide-react";
-import { isSoundMuted, playClick, setSoundMuted } from "@/lib/ui-sound";
+import {
+  isSoundMuted,
+  playClick,
+  playSuccess,
+  setSoundMuted,
+} from "@/lib/ui-sound";
 import type { Tenant, UserAccount, UserRole } from "@/lib/types";
 
 export type NavTab =
@@ -128,12 +133,54 @@ export function DynamicIslandHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [welcomeToast, setWelcomeToast] = useState(false);
+  const [testEmailBusy, setTestEmailBusy] = useState(false);
+  const [testEmailStatus, setTestEmailStatus] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMuted(isSoundMuted());
+    // Show welcome Dynamic Island pill once per mount
+    setWelcomeToast(true);
+    playSuccess();
+    const timer = window.setTimeout(() => setWelcomeToast(false), 4200);
+    return () => window.clearTimeout(timer);
   }, []);
+
+  const handleTestEmail = async () => {
+    if (testEmailBusy) return;
+    playClick();
+    setTestEmailBusy(true);
+    setTestEmailStatus(null);
+    try {
+      const res = await fetch("/api/notifications/test", { method: "POST" });
+      const data = (await res.json()) as {
+        emailSent?: boolean;
+        status?: string;
+        targetEmail?: string;
+      };
+      if (data.emailSent) {
+        setTestEmailStatus(`Email terkirim ke ${data.targetEmail}`);
+      } else if (data.status === "queued_no_smtp") {
+        setTestEmailStatus(
+          "Tercatat di DB — isi SMTP_PASS (App Password Gmail) di Env & API agar terkirim."
+        );
+      } else {
+        setTestEmailStatus(`Gagal mengirim (${data.status ?? "error"}).`);
+      }
+      // Reload logs
+      const lr = await fetch("/api/notifications", { cache: "no-store" });
+      if (lr.ok) {
+        const lj = (await lr.json()) as { data?: NotificationItem[] };
+        setNotifications(lj.data ?? []);
+      }
+    } catch {
+      setTestEmailStatus("Gagal terhubung ke server.");
+    } finally {
+      setTestEmailBusy(false);
+    }
+  };
 
   // Load notifications when bell opens
   useEffect(() => {
@@ -180,11 +227,19 @@ export function DynamicIslandHeader({
     }
   };
 
+  const compactMode = activeTab === "inbox" && !welcomeToast && !menuOpen;
+
   return (
     <header className="sticky top-0 z-40 px-3 pt-3 pb-2 sm:px-5">
       <div className="mx-auto flex max-w-6xl items-center justify-center gap-2.5">
-        {/* Main Dark Frosted Dynamic Island */}
-        <div className="relative flex w-full max-w-5xl items-center justify-between gap-2 rounded-full border border-white/20 bg-[#1a2224]/88 px-2.5 py-2 text-white shadow-[0_18px_42px_-12px_rgba(15,23,22,0.52),inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-2xl sm:px-3.5">
+        {/* Main Dark Frosted Dynamic Island (expands on toast / shrinks in inbox) */}
+        <div
+          className={`relative flex w-full items-center justify-between gap-2 rounded-full border border-white/20 bg-[#1a2224]/90 text-white shadow-[0_18px_42px_-12px_rgba(15,23,22,0.52),inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            compactMode
+              ? "max-w-3xl px-2.5 py-1.5 sm:px-3"
+              : "max-w-5xl px-2.5 py-2 sm:px-3.5"
+          }`}
+        >
           {/* Left: Brand Logo */}
           <button
             type="button"
@@ -206,7 +261,15 @@ export function DynamicIslandHeader({
             </div>
           </button>
 
-          {/* Center: Desktop Navigation Pills */}
+          {/* Center: Welcome toast pill OR Desktop Navigation Pills */}
+          {welcomeToast ? (
+            <div className="animate-msg-in flex items-center gap-2 rounded-full bg-emerald-500/20 px-3.5 py-1 text-xs font-medium text-emerald-200 border border-emerald-400/30">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="truncate max-w-[200px] sm:max-w-none">
+                Selamat datang, {currentUser.name}!
+              </span>
+            </div>
+          ) : (
           <nav
             aria-label="Navigasi utama"
             className="hidden items-center gap-1 lg:flex"
@@ -235,6 +298,7 @@ export function DynamicIslandHeader({
               );
             })}
           </nav>
+          )}
 
           {/* Right: User pill, Logout, Sound Toggle, Menu */}
           <div className="flex shrink-0 items-center gap-1.5">
@@ -426,6 +490,23 @@ export function DynamicIslandHeader({
                   ))
                 )}
               </div>
+              {currentUser.role !== "cs_agent" && (
+                <div className="mt-2.5 border-t border-[var(--border-soft)] pt-2.5 space-y-1.5">
+                  <button
+                    type="button"
+                    disabled={testEmailBusy}
+                    onClick={handleTestEmail}
+                    className="liquid-btn-primary w-full rounded-xl py-1.5 text-[11px] font-medium disabled:opacity-60"
+                  >
+                    {testEmailBusy ? "Mengirim tes..." : "Kirim Tes Email Alert CS"}
+                  </button>
+                  {testEmailStatus && (
+                    <p className="text-[10px] leading-snug text-[var(--text-secondary)]">
+                      {testEmailStatus}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

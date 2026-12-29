@@ -13,6 +13,7 @@ import {
   KeyRound,
   X,
 } from "lucide-react";
+import { PublicIslandHeader } from "@/components/PublicIslandHeader";
 
 const DEMO_ACCOUNTS = [
   {
@@ -134,7 +135,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen w-screen flex-col items-center justify-center overflow-y-auto bg-[#f6f8f8] p-5">
+    <div className="relative flex min-h-screen w-full flex-col overflow-x-clip bg-[#f6f8f8]">
       {/* Nano Banana Liquid Glass Backdrop */}
       <div
         aria-hidden="true"
@@ -146,7 +147,9 @@ export default function LoginPage() {
         className="pointer-events-none fixed inset-0 bg-gradient-to-b from-white/55 via-white/35 to-[#eef3f2]/80"
       />
 
-      <div className="animate-panel-fade relative z-10 w-full max-w-md space-y-4">
+      <PublicIslandHeader variant="login" />
+
+      <div className="animate-panel-fade relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col justify-center space-y-4 px-5 py-8">
         <Link
           href="/"
           className="group inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

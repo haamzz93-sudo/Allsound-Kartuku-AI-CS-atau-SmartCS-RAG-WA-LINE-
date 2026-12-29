@@ -9,6 +9,8 @@ import {
   ShieldCheck,
   AlertCircle,
   Bot,
+  Users,
+  KeyRound,
 } from "lucide-react";
 import { playClick } from "@/lib/ui-sound";
 import type { NavTab } from "@/components/DynamicIslandHeader";
@@ -18,6 +20,7 @@ import type {
   Product,
   Tenant,
   UserAccount,
+  UserRole,
 } from "@/lib/types";
 
 interface DashboardOverviewProps {
@@ -28,6 +31,64 @@ interface DashboardOverviewProps {
   channels: ChannelConnection[];
   onNavigate: (tab: NavTab) => void;
 }
+
+const QUICK_FEATURES: {
+  id: NavTab;
+  title: string;
+  desc: string;
+  icon: typeof MessageSquare;
+  accent: "dark" | "teal";
+  roles: UserRole[];
+}[] = [
+  {
+    id: "inbox",
+    title: "Inbox WA & LINE.",
+    desc: "Pantau chat otomatis real-time tiap 3 detik, audit skor RAG, dan ambil alih manual kapan saja.",
+    icon: MessageSquare,
+    accent: "dark",
+    roles: ["super_admin", "tenant_admin", "cs_agent"],
+  },
+  {
+    id: "prompt",
+    title: "Prompt & Training Bahasa.",
+    desc: "Latih gaya bahasa CS asli (Indonesia, Jawa, Mandarin Taiwan, Campuran) agar jawaban tidak kaku.",
+    icon: Languages,
+    accent: "teal",
+    roles: ["super_admin", "tenant_admin"],
+  },
+  {
+    id: "products",
+    title: "Katalog Produk & Stok.",
+    desc: "Cek daftar SKU, harga NT$, dan status stok real-time yang menjadi acuan ketat mesin RAG.",
+    icon: Package,
+    accent: "teal",
+    roles: ["super_admin", "tenant_admin", "cs_agent"],
+  },
+  {
+    id: "channels",
+    title: "Kanal WA & LINE.",
+    desc: "Lihat status koneksi instance WhatsApp Bridge, LINE Official Account (@368bccwk), dan webhook.",
+    icon: PlugZap,
+    accent: "dark",
+    roles: ["super_admin", "tenant_admin"],
+  },
+  {
+    id: "accounts",
+    title: "Akun, Role & ACC Password.",
+    desc: "Kelola akses Super Admin, Admin Toko, Agen CS, dan setujui permintaan ubah password.",
+    icon: Users,
+    accent: "dark",
+    roles: ["super_admin", "tenant_admin"],
+  },
+  {
+    id: "env",
+    title: "Env, API Key & SMTP.",
+    desc: "Kelola kunci Gemini, LINE, webhook secret, dan App Password Gmail alert CS secara aman.",
+    icon: KeyRound,
+    accent: "teal",
+    roles: ["super_admin"],
+  },
+];
 
 export function DashboardOverview({
   currentUser,
@@ -45,6 +106,9 @@ export function DashboardOverview({
   ).length;
   const readyProducts = products.filter((p) => p.stock > 0 && p.isActive).length;
   const connectedChannels = channels.filter((c) => c.status === "connected").length;
+  const visibleFeatures = QUICK_FEATURES.filter((f) =>
+    f.roles.includes(currentUser.role)
+  );
 
   const go = (tab: NavTab) => {
     playClick();
@@ -54,7 +118,7 @@ export function DashboardOverview({
   return (
     <div className="h-full overflow-y-auto px-4 pb-10 pt-2 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-6">
-        {/* Hero Greeting Card (NUSA Sehati style, green emerald accent) */}
+        {/* Hero Greeting Card */}
         <section className="liquid-glass relative overflow-hidden rounded-3xl p-6 sm:p-8">
           <div
             aria-hidden="true"
@@ -69,7 +133,7 @@ export function DashboardOverview({
               <strong className="font-medium text-[var(--text-primary)]">
                 {tenant.name}
               </strong>
-              , dan training gaya bahasa multibahasa dalam satu ruang kerja.
+              , dan seluruh konfigurasi sistem dari satu layar.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -160,59 +224,49 @@ export function DashboardOverview({
           </div>
         </section>
 
-        {/* Quick Actions (2 large cards like NUSA Sehati) */}
+        {/* ALL Features in Quick Actions */}
         <section className="space-y-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Aksi Cepat &amp; Layanan Utama
+            Aksi Cepat &amp; Seluruh Fitur
           </p>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => go("inbox")}
-              className="group liquid-card rounded-3xl p-6 text-left"
-            >
-              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1a2224] text-white">
-                <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
-              </div>
-              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-                Inbox Real-Time &amp; Takeover.
-              </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                Pantau chat WhatsApp &amp; LINE otomatis tiap 3 detik, cek skor
-                kemiripan RAG, dan ambil alih manual kapan saja.
-              </p>
-              <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-primary)]">
-                Buka
-                <ArrowRight
-                  className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
-                  strokeWidth={2}
-                />
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => go("prompt")}
-              className="group liquid-card rounded-3xl p-6 text-left"
-            >
-              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-                <Languages className="h-5 w-5" strokeWidth={1.75} />
-              </div>
-              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-                Prompt RAG &amp; Training Bahasa.
-              </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                Tambahkan contoh balasan admin asli untuk Indonesia, Jawa,
-                Mandarin Taiwan, atau campuran agar bot tidak kaku seperti robot.
-              </p>
-              <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)]">
-                Buka
-                <ArrowRight
-                  className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
-                  strokeWidth={2}
-                />
-              </span>
-            </button>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleFeatures.map(({ id, title, desc, icon: Icon, accent }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => go(id)}
+                className="group liquid-card flex flex-col items-start rounded-3xl p-5 text-left"
+              >
+                <div
+                  className={`mb-3.5 flex h-10 w-10 items-center justify-center rounded-2xl ${
+                    accent === "dark"
+                      ? "bg-[#1a2224] text-white"
+                      : "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  }`}
+                >
+                  <Icon className="h-5 w-5" strokeWidth={1.75} />
+                </div>
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                  {title}
+                </h2>
+                <p className="mt-1 flex-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {desc}
+                </p>
+                <span
+                  className={`mt-4 inline-flex items-center gap-1 text-xs font-semibold ${
+                    accent === "dark"
+                      ? "text-[var(--text-primary)]"
+                      : "text-[var(--accent)]"
+                  }`}
+                >
+                  Buka
+                  <ArrowRight
+                    className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
+                    strokeWidth={2}
+                  />
+                </span>
+              </button>
+            ))}
           </div>
         </section>
       </div>

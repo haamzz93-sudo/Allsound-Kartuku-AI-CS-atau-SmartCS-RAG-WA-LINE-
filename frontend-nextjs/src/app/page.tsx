@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { LiveChatDemo } from "@/components/LiveChatDemo";
+import { PublicIslandHeader } from "@/components/PublicIslandHeader";
 
 const FEATURES = [
   {
@@ -60,36 +61,8 @@ export default function LandingPage() {
         className="pointer-events-none fixed inset-0 bg-gradient-to-b from-white/55 via-white/35 to-[#eef3f2]/80"
       />
 
-      {/* Top Bar */}
-      <header className="sticky top-0 z-20 px-4 pt-4 sm:px-6">
-        <div className="liquid-glass mx-auto flex h-14 max-w-5xl items-center justify-between rounded-2xl px-4">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/images/smartcs-logo.jpg"
-              alt="Logo SmartCS RAG"
-              className="h-9 w-9 rounded-xl border border-white/80 object-cover shadow-sm"
-            />
-            <div className="leading-tight">
-              <p className="text-sm font-semibold text-[var(--text-primary)]">
-                SmartCS RAG
-              </p>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Allsound &amp; Kartuku Taiwan
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/login"
-            className="group liquid-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-          >
-            Masuk
-            <ArrowRight
-              className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1"
-              strokeWidth={1.75}
-            />
-          </Link>
-        </div>
-      </header>
+      {/* Responsive Shrinking Dynamic Island Header */}
+      <PublicIslandHeader variant="landing" />
 
       {/* Hero */}
       <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-12 sm:px-6 sm:py-16">
