@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import makeWASocket, {
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
   useMultiFileAuthState,
 } from "@whiskeysockets/baileys";
@@ -126,7 +127,10 @@ async function startBridge() {
 
       const customerId = jid.replace("@s.whatsapp.net", "");
       const customerName = msg.pushName || customerId;
-      const text = extractText(msg);
+      let text = extractText(msg);
+      const audioMsg = msg.message?.audioMessage;
+      let audioBase64 = null;
+      let audioMimeType = null;
 
       // Jika pesan berasal dari akun bot sendiri:
       // Abaikan bila ID tersebut dikirim oleh bot (bukan balasan manual admin dari HP)!
@@ -151,8 +155,34 @@ async function startBridge() {
         continue;
       }
 
-      if (!text) continue;
-      console.log(`[IN] ${customerName} (${customerId}): ${text}`);
+      if (!text && audioMsg) {
+        try {
+          const buffer = await downloadMediaMessage(
+            msg,
+            "buffer",
+            {},
+            { logger, reuploadRequest: sock.updateMediaMessage }
+          );
+          if (buffer && buffer.length <= 5 * 1024 * 1024) {
+            audioBase64 = buffer.toString("base64");
+            audioMimeType = audioMsg.mimetype || "audio/ogg";
+            console.log(
+              `[IN-VOICE] ${customerName} (${customerId}): ${buffer.length} bytes (${audioMimeType})`
+            );
+          } else {
+            console.log(`[SKIP-VOICE] ${customerId}: ukuran audio terlalu besar`);
+            continue;
+          }
+        } catch (err) {
+          console.error("[WA-BRIDGE] Gagal unduh voice note:", err.message);
+          continue;
+        }
+      }
+
+      if (!text && !audioBase64) continue;
+      if (text) {
+        console.log(`[IN] ${customerName} (${customerId}): ${text}`);
+      }
 
       try {
         const result = await postToRag({
@@ -162,6 +192,7 @@ async function startBridge() {
           customerId,
           customerName,
           text,
+          ...(audioBase64 ? { audioBase64, audioMimeType } : {}),
         });
 
         if (!result?.shouldReply || !result.replyText) {

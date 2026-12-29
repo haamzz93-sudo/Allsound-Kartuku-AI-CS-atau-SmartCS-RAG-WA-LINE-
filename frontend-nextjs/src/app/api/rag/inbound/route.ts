@@ -8,7 +8,7 @@ import {
   recordSkippedDecision,
   updateConversationModeRecord,
 } from "@/lib/db";
-import { runRagPipeline } from "@/lib/rag-engine";
+import { runRagPipeline, transcribeAudioWithGemini } from "@/lib/rag-engine";
 import { notifyCsEscalation } from "@/lib/notify";
 import { safeSecretEqual } from "@/lib/security";
 
@@ -36,13 +36,16 @@ export async function POST(req: Request) {
       customerId?: string;
       customerName?: string;
       text?: string;
+      audioBase64?: string;
+      audioMimeType?: string;
     };
 
     const tenantId = Number(body.tenantId ?? 1);
     const instanceName = body.instanceName?.trim() || "allsound-main";
     const customerId = body.customerId?.trim() ?? "";
     const customerName = body.customerName?.trim() || customerId;
-    const text = body.text?.trim() ?? "";
+    let text = body.text?.trim() ?? "";
+    const isVoiceNote = Boolean(body.audioBase64);
 
     if (!customerId) {
       return NextResponse.json(
@@ -75,11 +78,61 @@ export async function POST(req: Request) {
       return NextResponse.json({ shouldReply: false, decision: "SKIPPED_HUMAN_MODE" });
     }
 
+    // Jika pesan berupa Voice Note (audio), transkripsikan via Gemini dulu
+    if (!text && isVoiceNote && body.audioBase64) {
+      if (body.audioBase64.length > 7_000_000) {
+        return NextResponse.json({
+          shouldReply: false,
+          decision: "VOICE_TOO_LARGE",
+        });
+      }
+      const { transcript } = await transcribeAudioWithGemini(
+        body.audioBase64,
+        body.audioMimeType || "audio/ogg"
+      );
+      if (!transcript) {
+        addInboundMessageRecord(
+          conv.id,
+          "[Voice Note tidak terdengar jelas — dialihkan ke admin]",
+          timestamp
+        );
+        const reason = "Voice note gagal ditranskripsi oleh Gemini. Dialihkan ke admin.";
+        recordSkippedDecision(
+          conv.id,
+          timestamp,
+          "SKIPPED_NOT_FOUND",
+          null,
+          null,
+          reason,
+          "NEEDS_ADMIN"
+        );
+        notifyCsEscalation({
+          conversationId: conv.id,
+          customerName,
+          customerId,
+          channel: conv.channel,
+          eventType: "NEEDS_ADMIN",
+          reason,
+          lastMessage: "[Voice Note]",
+        }).catch(() => {});
+        return NextResponse.json({
+          shouldReply: false,
+          decision: "SKIPPED_NOT_FOUND",
+          reason,
+        });
+      }
+      text = transcript;
+    }
+
     if (!text) {
       return NextResponse.json({ shouldReply: false, decision: "EMPTY_TEXT" });
     }
 
-    addInboundMessageRecord(conv.id, text, timestamp);
+    addInboundMessageRecord(
+      conv.id,
+      isVoiceNote ? `[Voice Note] ${text}` : text,
+      timestamp
+    );
 
     const state = getBootstrapState();
     const tenant = state.tenants.find((t) => t.id === tenantId);

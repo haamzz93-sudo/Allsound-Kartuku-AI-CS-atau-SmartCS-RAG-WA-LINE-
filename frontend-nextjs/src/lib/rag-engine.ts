@@ -236,6 +236,83 @@ async function generateWithGemini(
   };
 }
 
+/**
+ * Transkripsi Voice Note WhatsApp / LINE langsung memakai Gemini multimodal audio.
+ * Mendukung Bahasa Indonesia, Bahasa Jawa, Mandarin Taiwan, dan campuran.
+ */
+export async function transcribeAudioWithGemini(
+  audioBase64: string,
+  mimeType = "audio/ogg"
+): Promise<{ transcript: string | null; modelUsed: string | null }> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey.includes("CHANGE_ME") || !audioBase64) {
+    return { transcript: null, modelUsed: null };
+  }
+
+  const preferredModel =
+    process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-flash-lite-latest";
+  const candidateModels = Array.from(
+    new Set([
+      preferredModel,
+      "gemini-flash-lite-latest",
+      "gemini-flash-latest",
+      "gemini-3.1-flash-lite",
+    ])
+  );
+  const cleanMime = mimeType.split(";")[0].trim() || "audio/ogg";
+
+  for (const model of candidateModels) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  inline_data: {
+                    mime_type: cleanMime,
+                    data: audioBase64,
+                  },
+                },
+                {
+                  text: "Transkripsikan pesan suara pelanggan ini secara akurat apa adanya (bisa Bahasa Indonesia, Jawa, Mandarin Taiwan, atau campuran). Tulis HANYA teks transkripnya tanpa penjelasan tambahan.",
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 256,
+          },
+        }),
+      });
+
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+      const transcript = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (transcript) {
+        return { transcript, modelUsed: model };
+      }
+    } catch {
+      // Coba model berikutnya
+    }
+  }
+
+  return { transcript: null, modelUsed: null };
+}
+
 export async function runRagPipeline(params: {
   tenant: Tenant;
   systemPromptOverride?: string;
