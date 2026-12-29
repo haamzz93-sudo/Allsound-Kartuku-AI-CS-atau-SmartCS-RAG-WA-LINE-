@@ -1,0 +1,314 @@
+import type { BotDecision, Product, Tenant } from "./types";
+
+interface KnowledgeDoc {
+  id: string;
+  tenantId: number;
+  title: string;
+  keywords: string[];
+  content: string;
+}
+
+const KNOWLEDGE_DOCS: KnowledgeDoc[] = [
+  {
+    id: "kt-guide-gopay",
+    tenantId: 1,
+    title: "Cara Bayar GoPay / Shopee / Tokopedia via Kartuku Taiwan",
+    keywords: [
+      "kartuku",
+      "gopay",
+      "gofood",
+      "shopee",
+      "shopeepay",
+      "tokopedia",
+      "pulsa",
+      "topup",
+      "top-up",
+      "cara pakai",
+      "twd",
+      "dolar taiwan",
+      "indo",
+    ],
+    content:
+      "Kartuku Taiwan membantu WNI/PMI di Taiwan membayar layanan Indonesia (GoPay, GoFood, Shopee/ShopeePay, Tokopedia, dan pulsa) menggunakan dolar Taiwan (TWD) tanpa perlu menginstal aplikasi tambahan. Langkahnya: (1) Pilih layanan yang diinginkan, (2) Masukkan nomor tujuan Indonesia dan nominal, (3) Bayar dengan TWD sesuai instruksi/QR pembayaran. Jika mengalami kendala transaksi, admin akan membantu pengecekan manual.",
+  },
+  {
+    id: "mdn-guide-export",
+    tenantId: 2,
+    title: "Informasi Pengiriman & Ketahanan Kemasan Pilot UMKM Madiun",
+    keywords: ["kirim", "pengiriman", "tahan", "expired", "kemasan", "pedas", "madiun", "taiwan"],
+    content:
+      "Produk UMKM Kabupaten Madiun pada program pilot ini dikemas khusus untuk pengiriman ke Taiwan. Untuk detail berat bersih, level pedas, dan ketersediaan stok terbaru, rujuk data katalog produk terverifikasi.",
+  },
+];
+
+export interface RagResult {
+  decision: BotDecision;
+  replyText: string | null;
+  matchedSku: string | null;
+  similarityScore: number | null;
+  reason: string;
+  usedGemini: boolean;
+}
+
+function tokenize(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2);
+}
+
+function matchProduct(
+  query: string,
+  products: Product[]
+): { product: Product; score: number } | null {
+  const lower = query.toLowerCase();
+
+  // 1. Exact SKU match gets highest priority
+  for (const p of products) {
+    if (lower.includes(p.sku.toLowerCase())) {
+      return { product: p, score: 0.96 };
+    }
+  }
+
+  // 2. Hybrid token overlap across Indonesian name, Mandarin name, category
+  const qTokens = tokenize(query);
+  let best: { product: Product; score: number } | null = null;
+
+  for (const p of products) {
+    const haystack = `${p.sku} ${p.name} ${p.nameZh} ${p.category}`.toLowerCase();
+    const hTokens = new Set(tokenize(haystack));
+    if (qTokens.length === 0) continue;
+
+    let hits = 0;
+    for (const t of qTokens) {
+      if (hTokens.has(t) || haystack.includes(t)) {
+        hits++;
+      }
+    }
+
+    if (hits > 0) {
+      const score = Math.min(0.92, 0.52 + (hits / Math.min(qTokens.length, 4)) * 0.4);
+      if (!best || score > best.score) {
+        best = { product: p, score: Number(score.toFixed(2)) };
+      }
+    }
+  }
+
+  return best;
+}
+
+function matchKnowledgeDoc(
+  query: string,
+  tenantId: number
+): { doc: KnowledgeDoc; score: number } | null {
+  const lower = query.toLowerCase();
+  let best: { doc: KnowledgeDoc; score: number } | null = null;
+
+  for (const doc of KNOWLEDGE_DOCS) {
+    if (doc.tenantId !== tenantId) continue;
+    let hits = 0;
+    for (const kw of doc.keywords) {
+      if (lower.includes(kw)) hits++;
+    }
+    if (hits > 0) {
+      const score = Math.min(0.9, 0.65 + hits * 0.08);
+      if (!best || score > best.score) {
+        best = { doc, score: Number(score.toFixed(2)) };
+      }
+    }
+  }
+
+  return best;
+}
+
+async function generateWithGemini(
+  systemPrompt: string,
+  verifiedContext: string,
+  userMessage: string
+): Promise<{ text: string; usedGemini: boolean }> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const model = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-flash-latest";
+
+  if (!apiKey || apiKey.includes("CHANGE_ME")) {
+    return {
+      text: verifiedContext,
+      usedGemini: false,
+    };
+  }
+
+  try {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        system_instruction: {
+          parts: [
+            {
+              text: `${systemPrompt}\n\nATURAN KERAS:\n- Gunakan HANYA fakta dari bagian DATA TERVERIFIKASI di bawah.\n- Jangan pernah mengarang harga, kurs, atau stok.\n- Jawab singkat dan natural (maksimal 3 kalimat).`,
+            },
+          ],
+        },
+        contents: [
+          {
+            role: "user",
+            parts: [
+              {
+                text: `DATA TERVERIFIKASI:\n${verifiedContext}\n\nPERTANYAAN PELANGGAN:\n${userMessage}`,
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.3,
+          maxOutputTokens: 512,
+          thinkingConfig: {
+            thinkingBudget: 0,
+          },
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      return {
+        text: `${verifiedContext} (Catatan: respons fallback lokal, Gemini HTTP ${res.status}.)`,
+        usedGemini: false,
+      };
+    }
+
+    const data = (await res.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!reply) {
+      return { text: verifiedContext, usedGemini: false };
+    }
+    return { text: reply, usedGemini: true };
+  } catch {
+    return { text: verifiedContext, usedGemini: false };
+  }
+}
+
+export async function runRagPipeline(params: {
+  tenant: Tenant;
+  systemPromptOverride?: string;
+  conversationMode: string;
+  products: Product[];
+  messageText: string;
+}): Promise<RagResult> {
+  const { tenant, systemPromptOverride, conversationMode, products, messageText } =
+    params;
+
+  // 1. Respect human takeover strictly
+  if (conversationMode === "HUMAN_TAKEOVER") {
+    return {
+      decision: "SKIPPED_HUMAN_MODE",
+      replyText: null,
+      matchedSku: null,
+      similarityScore: null,
+      reason: "Percakapan sedang ditangani manual oleh admin. Bot dijeda.",
+      usedGemini: false,
+    };
+  }
+
+  const productHit = matchProduct(messageText, products);
+  const docHit = matchKnowledgeDoc(messageText, tenant.id);
+
+  // 2. Prioritize product match when present and stronger than doc hit
+  if (productHit && (!docHit || productHit.score >= docHit.score)) {
+    const { product, score } = productHit;
+
+    if (score < tenant.minSimilarity) {
+      return {
+        decision: "SKIPPED_NOT_FOUND",
+        replyText: null,
+        matchedSku: null,
+        similarityScore: score,
+        reason: `Skor kemiripan ${score.toFixed(2)} di bawah ambang ${tenant.minSimilarity.toFixed(2)}.`,
+        usedGemini: false,
+      };
+    }
+
+    if (!product.isActive) {
+      return {
+        decision: "SKIPPED_NOT_FOUND",
+        replyText: null,
+        matchedSku: product.sku,
+        similarityScore: score,
+        reason: `Produk ${product.sku} tidak aktif di database.`,
+        usedGemini: false,
+      };
+    }
+
+    // Strict stock guard: stock <= 0 MUST skip auto-reply
+    if (tenant.skipWhenOutOfStock && product.stock <= 0) {
+      return {
+        decision: "SKIPPED_OUT_OF_STOCK",
+        replyText: null,
+        matchedSku: product.sku,
+        similarityScore: score,
+        reason: `Stok SKU ${product.sku} habis (0). Bot tidak membalas otomatis dan mengalihkan ke admin.`,
+        usedGemini: false,
+      };
+    }
+
+    const verifiedContext = [
+      `SKU: ${product.sku}`,
+      `Nama Produk: ${product.name} (${product.nameZh})`,
+      `Kategori: ${product.category}`,
+      `Harga: NT$ ${product.priceTwd}`,
+      `Stok Tersedia: ${product.stock} unit`,
+    ].join("\n");
+
+    const promptToUse = systemPromptOverride?.trim() || tenant.systemPrompt;
+    const generated = await generateWithGemini(promptToUse, verifiedContext, messageText);
+
+    return {
+      decision: "REPLIED",
+      replyText: generated.text,
+      matchedSku: product.sku,
+      similarityScore: score,
+      reason: `SKU ${product.sku} tersedia (stok: ${product.stock})${
+        generated.usedGemini ? " · dirangkai oleh Gemini." : " · fallback fakta DB."
+      }`,
+      usedGemini: generated.usedGemini,
+    };
+  }
+
+  // 3. Knowledge doc fallback (Kartuku Taiwan guide / FAQ)
+  if (docHit && docHit.score >= tenant.minSimilarity) {
+    const promptToUse = systemPromptOverride?.trim() || tenant.systemPrompt;
+    const generated = await generateWithGemini(
+      promptToUse,
+      `${docHit.doc.title}\n${docHit.doc.content}`,
+      messageText
+    );
+    return {
+      decision: "REPLIED",
+      replyText: generated.text,
+      matchedSku: null,
+      similarityScore: docHit.score,
+      reason: `Cocok dengan panduan RAG: ${docHit.doc.title}${
+        generated.usedGemini ? " · dirangkai oleh Gemini." : " · fallback dokumen."
+      }`,
+      usedGemini: generated.usedGemini,
+    };
+  }
+
+  // 4. Nothing matched -> SKIP (do NOT hallucinate!)
+  return {
+    decision: "SKIPPED_NOT_FOUND",
+    replyText: null,
+    matchedSku: null,
+    similarityScore: productHit?.score ?? docHit?.score ?? null,
+    reason:
+      "Tidak ada produk aktif atau panduan RAG yang relevan di atas ambang kemiripan. Dialihkan ke admin.",
+    usedGemini: false,
+  };
+}

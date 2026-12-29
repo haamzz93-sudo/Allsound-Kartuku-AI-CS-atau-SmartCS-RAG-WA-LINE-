@@ -17,6 +17,7 @@ interface InboxWorkspaceProps {
   onSelect: (id: number) => void;
   onChangeMode: (id: number, mode: ConversationMode) => void;
   onSendAdminMessage: (id: number, body: string) => void;
+  onSimulateCustomerMessage: (id: number, body: string) => Promise<void>;
 }
 
 const MODE_LABEL: Record<ConversationMode, string> = {
@@ -45,10 +46,13 @@ export function InboxWorkspace({
   onSelect,
   onChangeMode,
   onSendAdminMessage,
+  onSimulateCustomerMessage,
 }: InboxWorkspaceProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"ALL" | ConversationMode>("ALL");
   const [draft, setDraft] = useState("");
+  const [composerMode, setComposerMode] = useState<"admin" | "simulate">("simulate");
+  const [simulating, setSimulating] = useState(false);
 
   const filtered = conversations.filter((conv) => {
     const matchesFilter = filter === "ALL" || conv.mode === filter;
@@ -64,11 +68,21 @@ export function InboxWorkspace({
   const active =
     conversations.find((c) => c.id === selectedId) ?? filtered[0] ?? null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!active || draft.trim() === "") return;
-    onSendAdminMessage(active.id, draft.trim());
+    if (!active || draft.trim() === "" || simulating) return;
+    const text = draft.trim();
     setDraft("");
+    if (composerMode === "simulate") {
+      setSimulating(true);
+      try {
+        await onSimulateCustomerMessage(active.id, text);
+      } finally {
+        setSimulating(false);
+      }
+    } else {
+      onSendAdminMessage(active.id, text);
+    }
   };
 
   return (
@@ -282,23 +296,68 @@ export function InboxWorkspace({
 
             <form
               onSubmit={handleSubmit}
-              className="liquid-panel flex items-center gap-2 border-t border-[var(--border-soft)] p-3"
+              className="liquid-panel space-y-2 border-t border-[var(--border-soft)] p-3"
             >
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Balas manual sebagai admin (otomatis menjeda bot)..."
-                className="flex-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:ring-2 focus:ring-[var(--accent)]/15"
-              />
-              <button
-                type="submit"
-                disabled={draft.trim() === ""}
-                className="liquid-btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1"
-              >
-                <Send className="h-4 w-4" strokeWidth={1.75} />
-                Kirim
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex rounded-lg border border-white/80 bg-white/45 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setComposerMode("simulate")}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                      composerMode === "simulate"
+                        ? "liquid-btn-primary"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Bot className="h-3 w-3" strokeWidth={1.75} />
+                    Tes Bot RAG (sbg Customer)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setComposerMode("admin")}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                      composerMode === "admin"
+                        ? "liquid-btn-dark"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <UserCheck className="h-3 w-3" strokeWidth={1.75} />
+                    Balas Admin
+                  </button>
+                </div>
+                {simulating && (
+                  <span className="text-[11px] text-[var(--accent)]">
+                    Mengecek SQLite &amp; Gemini...
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={draft}
+                  disabled={simulating}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={
+                    composerMode === "simulate"
+                      ? "Tulis pesan customer (mis. 'AS-CHG-20W ada?' atau 'AS-PB-10K ready?')"
+                      : "Balas manual sebagai admin (otomatis menjeda bot)..."
+                  }
+                  className="flex-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none disabled:opacity-60 focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:ring-2 focus:ring-[var(--accent)]/15"
+                />
+                <button
+                  type="submit"
+                  disabled={draft.trim() === "" || simulating}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 ${
+                    composerMode === "simulate"
+                      ? "liquid-btn-primary"
+                      : "liquid-btn-dark"
+                  }`}
+                >
+                  <Send className="h-4 w-4" strokeWidth={1.75} />
+                  {composerMode === "simulate" ? "Tes" : "Kirim"}
+                </button>
+              </div>
             </form>
           </>
         )}

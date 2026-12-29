@@ -546,3 +546,148 @@ export function addAdminMessageRecord(
     createdAt: timestamp,
   };
 }
+
+export function findOrCreateConversationByExternalId(
+  tenantId: number,
+  channel: Conversation["channel"],
+  instanceName: string,
+  customerId: string,
+  customerName: string
+): Conversation {
+  const db = getDb();
+  const existing = db
+    .prepare(
+      "SELECT * FROM conversations WHERE tenant_id = ? AND customer_id = ? LIMIT 1"
+    )
+    .get(tenantId, customerId);
+
+  if (existing) {
+    const id = Number(existing.id);
+    const msgs = db
+      .prepare("SELECT * FROM messages WHERE conversation_id = ? ORDER BY id ASC")
+      .all(id)
+      .map((m) => ({
+        id: Number(m.id),
+        direction: String(m.direction) as ChatMessage["direction"],
+        body: String(m.body),
+        createdAt: String(m.created_at),
+      }));
+    return {
+      id,
+      tenantId: Number(existing.tenant_id),
+      channel: String(existing.channel) as Conversation["channel"],
+      instanceName: String(existing.instance_name),
+      customerName: String(existing.customer_name),
+      customerId: String(existing.customer_id),
+      mode: String(existing.mode) as ConversationMode,
+      unreadCount: Number(existing.unread_count),
+      lastMessageAt: String(existing.last_message_at),
+      lastDecision: String(existing.last_decision) as BotDecision,
+      matchedSku: existing.matched_sku === null ? null : String(existing.matched_sku),
+      similarityScore:
+        existing.similarity_score === null ? null : Number(existing.similarity_score),
+      decisionReason: String(existing.decision_reason),
+      messages: msgs,
+    };
+  }
+
+  const maxRow = db
+    .prepare("SELECT COALESCE(MAX(id), 300) AS max_id FROM conversations")
+    .get();
+  const newId = Number(maxRow?.max_id ?? 300) + 1;
+  const nowLabel = new Date().toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  db.prepare(
+    `INSERT INTO conversations
+      (id, tenant_id, channel, instance_name, customer_name, customer_id, mode, unread_count, last_message_at, last_decision, matched_sku, similarity_score, decision_reason)
+     VALUES (?, ?, ?, ?, ?, ?, 'BOT_ACTIVE', 0, ?, 'REPLIED', NULL, NULL, 'Percakapan baru dimulai.')`
+  ).run(newId, tenantId, channel, instanceName, customerName, customerId, nowLabel);
+
+  return {
+    id: newId,
+    tenantId,
+    channel,
+    instanceName,
+    customerName,
+    customerId,
+    mode: "BOT_ACTIVE",
+    unreadCount: 0,
+    lastMessageAt: nowLabel,
+    lastDecision: "REPLIED",
+    matchedSku: null,
+    similarityScore: null,
+    decisionReason: "Percakapan baru dimulai.",
+    messages: [],
+  };
+}
+
+export function addInboundMessageRecord(
+  conversationId: number,
+  body: string,
+  timestamp: string
+): ChatMessage {
+  const db = getDb();
+  const res = db
+    .prepare(
+      "INSERT INTO messages (conversation_id, direction, body, created_at) VALUES (?, 'inbound', ?, ?)"
+    )
+    .run(conversationId, body, timestamp);
+  db.prepare("UPDATE conversations SET last_message_at = ? WHERE id = ?").run(
+    timestamp,
+    conversationId
+  );
+  return {
+    id: Number(res.lastInsertRowid),
+    direction: "inbound",
+    body,
+    createdAt: timestamp,
+  };
+}
+
+export function addBotMessageRecord(
+  conversationId: number,
+  body: string,
+  timestamp: string,
+  decision: BotDecision,
+  matchedSku: string | null,
+  similarityScore: number | null,
+  reason: string
+): ChatMessage {
+  const db = getDb();
+  const res = db
+    .prepare(
+      "INSERT INTO messages (conversation_id, direction, body, created_at) VALUES (?, 'outbound_bot', ?, ?)"
+    )
+    .run(conversationId, body, timestamp);
+  db.prepare(
+    `UPDATE conversations
+     SET last_message_at = ?, last_decision = ?, matched_sku = ?, similarity_score = ?, decision_reason = ?
+     WHERE id = ?`
+  ).run(timestamp, decision, matchedSku, similarityScore, reason, conversationId);
+  return {
+    id: Number(res.lastInsertRowid),
+    direction: "outbound_bot",
+    body,
+    createdAt: timestamp,
+  };
+}
+
+export function recordSkippedDecision(
+  conversationId: number,
+  timestamp: string,
+  decision: BotDecision,
+  matchedSku: string | null,
+  similarityScore: number | null,
+  reason: string,
+  nextMode: ConversationMode
+): void {
+  const db = getDb();
+  db.prepare(
+    `UPDATE conversations
+     SET mode = ?, last_message_at = ?, last_decision = ?, matched_sku = ?, similarity_score = ?, decision_reason = ?, unread_count = unread_count + 1
+     WHERE id = ?`
+  ).run(nextMode, timestamp, decision, matchedSku, similarityScore, reason, conversationId);
+}

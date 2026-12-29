@@ -206,6 +206,37 @@ export default function DashboardPage() {
     );
   };
 
+  const handleSimulateCustomerMessage = async (
+    convId: number,
+    body: string
+  ) => {
+    const res = await fetch("/api/rag/simulate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversationId: convId, message: body }),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+
+    setConversations((prev) =>
+      prev.map((c) => {
+        if (c.id !== convId) return c;
+        const nextMessages = [...c.messages, data.inboundMsg];
+        if (data.botMsg) nextMessages.push(data.botMsg);
+        return {
+          ...c,
+          mode: data.mode,
+          lastMessageAt: data.botMsg?.createdAt ?? data.inboundMsg.createdAt,
+          lastDecision: data.rag.decision,
+          matchedSku: data.rag.matchedSku,
+          similarityScore: data.rag.similarityScore,
+          decisionReason: data.rag.reason,
+          messages: nextMessages,
+        };
+      })
+    );
+  };
+
   const handleSaveTenant = async (updated: Tenant) => {
     setTenants((prev) =>
       prev.map((t) => (t.id === updated.id ? updated : t))
@@ -287,6 +318,7 @@ export default function DashboardPage() {
             onSelect={setSelectedConvId}
             onChangeMode={handleChangeMode}
             onSendAdminMessage={handleSendAdminMessage}
+            onSimulateCustomerMessage={handleSimulateCustomerMessage}
           />
         )}
         {activeTab === "products" && (
