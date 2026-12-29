@@ -49,7 +49,7 @@ const ECOSYSTEM_BADGES = [
 
 export default function LandingPage() {
   return (
-    <div className="relative flex min-h-screen w-screen flex-col overflow-x-hidden overflow-y-auto bg-[#f6f8f8]">
+    <div className="relative flex min-h-screen w-full flex-col overflow-x-clip bg-[#f6f8f8]">
       {/* Nano Banana Liquid Glass Ribbon Backdrop */}
       <div
         aria-hidden="true"
@@ -129,31 +129,28 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Animated Live Chat Demo */}
-          <div className="animate-float-slow lg:col-span-6">
+          {/* Animated 3-Language Live Chat Demo */}
+          <div className="lg:col-span-6">
             <LiveChatDemo />
           </div>
         </section>
 
-        {/* 10 Floating Ecosystem Badges */}
+        {/* 10 Aligned Ecosystem Badges */}
         <section className="mt-12">
           <p className="mb-3 text-center text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
             Komponen Terintegrasi
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            {ECOSYSTEM_BADGES.map(({ label, icon: Icon }, idx) => (
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {ECOSYSTEM_BADGES.map(({ label, icon: Icon }) => (
               <div
                 key={label}
-                className={`liquid-card inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] ${
-                  idx % 2 === 0 ? "animate-float-slow" : "animate-float-alt"
-                }`}
-                style={{ animationDelay: `${idx * 0.25}s` }}
+                className="liquid-card flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-medium text-[var(--text-secondary)]"
               >
                 <Icon
-                  className="h-3.5 w-3.5 text-[var(--accent)]"
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
                   strokeWidth={1.75}
                 />
-                <span>{label}</span>
+                <span className="truncate">{label}</span>
               </div>
             ))}
           </div>

@@ -28,7 +28,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id" className={`${poppins.variable} ${jetbrainsMono.variable}`}>
-      <body className="font-[family-name:var(--font-poppins)] antialiased overflow-hidden">
+      <body className="font-[family-name:var(--font-poppins)] antialiased overflow-x-hidden">
         {children}
       </body>
     </html>
