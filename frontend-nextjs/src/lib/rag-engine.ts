@@ -137,7 +137,8 @@ async function generateWithGemini(
   styleExamples: StyleExample[] = []
 ): Promise<{ text: string; usedGemini: boolean; note?: string }> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-flash-latest";
+  const preferredModel =
+    process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-flash-lite-latest";
 
   if (!apiKey || apiKey.includes("CHANGE_ME")) {
     return {
@@ -146,6 +147,17 @@ async function generateWithGemini(
       note: "GEMINI_API_KEY belum diisi",
     };
   }
+
+  // Multi-model AI chain agar tidak jatuh ke template statis saat satu model 429/503
+  const candidateModels = Array.from(
+    new Set([
+      preferredModel,
+      "gemini-flash-lite-latest",
+      "gemini-flash-latest",
+      "gemini-3.1-flash-lite",
+      "gemini-3.5-flash-lite",
+    ])
+  );
 
   const examplesBlock =
     styleExamples.length > 0
@@ -158,73 +170,70 @@ async function generateWithGemini(
           .join("\n")}`
       : "";
 
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  let lastNote = "Koneksi Gemini gagal";
 
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(12000),
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [
-            {
-              text: `${systemPrompt}${examplesBlock}\n\nATURAN KERAS:\n- Gunakan HANYA fakta dari bagian DATA TERVERIFIKASI di bawah.\n- Jangan pernah mengarang harga, kurs, atau stok.\n- Ikuti bahasa pelanggan (Indonesia santai, Jawa, Mandarin Taiwan/Traditional Chinese, atau campuran) seperti contoh admin asli.\n- Jawab singkat, santai, ramah, seperti admin toko manusia (maksimal 3 kalimat, jangan terdengar kaku seperti robot).`,
-            },
-          ],
-        },
-        contents: [
-          {
-            role: "user",
+  for (const model of candidateModels) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({
+          system_instruction: {
             parts: [
               {
-                text: `DATA TERVERIFIKASI:\n${verifiedContext}\n\nPERTANYAAN PELANGGAN:\n${userMessage}`,
+                text: `${systemPrompt}${examplesBlock}\n\nATURAN KERAS:\n- Gunakan HANYA fakta dari bagian DATA TERVERIFIKASI di bawah.\n- Jangan pernah mengarang harga, kurs, atau stok.\n- Ikuti bahasa pelanggan (Indonesia santai, Jawa, Mandarin Taiwan/Traditional Chinese, atau campuran) seperti contoh admin asli.\n- Jawab singkat, santai, ramah, seperti admin toko manusia (maksimal 3 kalimat, jangan terdengar kaku seperti robot).`,
               },
             ],
           },
-        ],
-        generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: 512,
-          thinkingConfig: {
-            thinkingBudget: 0,
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: `DATA TERVERIFIKASI:\n${verifiedContext}\n\nPERTANYAAN PELANGGAN:\n${userMessage}`,
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.5,
+            maxOutputTokens: 320,
           },
-        },
-      }),
-    });
+        }),
+      });
 
-    if (!res.ok) {
-      return {
-        text: fallbackText,
-        usedGemini: false,
-        note: `Gemini HTTP ${res.status}`,
-      };
-    }
+      if (!res.ok) {
+        lastNote = `${model} HTTP ${res.status}`;
+        continue;
+      }
 
-    const data = (await res.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!reply) {
-      return {
-        text: fallbackText,
-        usedGemini: false,
-        note: "Respons Gemini kosong",
+      const data = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
       };
+      const reply = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (!reply) {
+        lastNote = `${model} kosong`;
+        continue;
+      }
+      return { text: reply, usedGemini: true, note: model };
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === "TimeoutError";
+      lastNote = isTimeout ? `${model} timeout (>10s)` : `${model} gagal`;
     }
-    return { text: reply, usedGemini: true };
-  } catch (err) {
-    const isTimeout = err instanceof Error && err.name === "TimeoutError";
-    return {
-      text: fallbackText,
-      usedGemini: false,
-      note: isTimeout ? "Gemini timeout (>12s)" : "Koneksi Gemini gagal",
-    };
   }
+
+  return {
+    text: fallbackText,
+    usedGemini: false,
+    note: lastNote,
+  };
 }
 
 export async function runRagPipeline(params: {
@@ -343,7 +352,7 @@ export async function runRagPipeline(params: {
       similarityScore: score,
       reason: `SKU ${product.sku} tersedia (stok: ${product.stock})${
         generated.usedGemini
-          ? " · dirangkai oleh Gemini."
+          ? ` · dirangkai oleh ${generated.note ?? "Gemini"}.`
           : ` · fallback fakta DB (${generated.note ?? "tanpa Gemini"}).`
       }`,
       usedGemini: generated.usedGemini,
@@ -367,7 +376,7 @@ export async function runRagPipeline(params: {
       similarityScore: docHit.score,
       reason: `Cocok dengan panduan RAG: ${docHit.doc.title}${
         generated.usedGemini
-          ? " · dirangkai oleh Gemini."
+          ? ` · dirangkai oleh ${generated.note ?? "Gemini"}.`
           : ` · fallback dokumen (${generated.note ?? "tanpa Gemini"}).`
       }`,
       usedGemini: generated.usedGemini,
