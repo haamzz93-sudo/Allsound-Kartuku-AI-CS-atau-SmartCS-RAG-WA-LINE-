@@ -201,9 +201,16 @@ export async function runRagPipeline(params: {
   conversationMode: string;
   products: Product[];
   messageText: string;
+  lastMatchedSku?: string | null;
 }): Promise<RagResult> {
-  const { tenant, systemPromptOverride, conversationMode, products, messageText } =
-    params;
+  const {
+    tenant,
+    systemPromptOverride,
+    conversationMode,
+    products,
+    messageText,
+    lastMatchedSku,
+  } = params;
 
   // 1. Respect human takeover strictly
   if (conversationMode === "HUMAN_TAKEOVER") {
@@ -217,8 +224,21 @@ export async function runRagPipeline(params: {
     };
   }
 
-  const productHit = matchProduct(messageText, products);
+  let productHit = matchProduct(messageText, products);
   const docHit = matchKnowledgeDoc(messageText, tenant.id);
+
+  // Follow-up context: jika customer hanya bertanya "ready?", "stok?", "harga?",
+  // gunakan SKU terakhir yang dibahas pada percakapan ini.
+  const isFollowUp =
+    /(ready|stok|stock|harga|berapa|masih|ada|tersedia|pesan|beli|order)/i.test(
+      messageText
+    );
+  if (!productHit && !docHit && isFollowUp && lastMatchedSku) {
+    const prev = products.find((p) => p.sku === lastMatchedSku);
+    if (prev) {
+      productHit = { product: prev, score: 0.85 };
+    }
+  }
 
   // 2. Prioritize product match when present and stronger than doc hit
   if (productHit && (!docHit || productHit.score >= docHit.score)) {

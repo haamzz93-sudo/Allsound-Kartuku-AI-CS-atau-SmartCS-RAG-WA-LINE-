@@ -29,8 +29,9 @@ const TENANT_ID = Number(process.env.TENANT_ID || 1);
 const INSTANCE_NAME = process.env.INSTANCE_NAME || "allsound-main";
 const AUTH_DIR = path.resolve(process.cwd(), "auth_info");
 
-// Anti double-reply sederhana (simpan ID pesan terakhir)
+// Anti double-reply & deteksi pesan keluar dari bot sendiri (bukan admin HP)
 const seenIds = new Set();
+const botSentIds = new Set();
 const logger = pino({ level: "silent" });
 
 async function postToRag(payload) {
@@ -127,8 +128,13 @@ async function startBridge() {
       const customerName = msg.pushName || customerId;
       const text = extractText(msg);
 
-      // Jika admin membalas manual dari HP -> jeda bot otomatis
+      // Jika pesan berasal dari akun bot sendiri:
+      // Abaikan bila ID tersebut dikirim oleh bot (bukan balasan manual admin dari HP)!
       if (msg.key.fromMe) {
+        if (msgId && botSentIds.has(msgId)) {
+          botSentIds.delete(msgId);
+          continue;
+        }
         try {
           await postToRag({
             event: "from_me",
@@ -138,6 +144,7 @@ async function startBridge() {
             customerName,
             text,
           });
+          console.log(`[ADMIN-HP] ${customerId}: bot dijeda (HUMAN_TAKEOVER).`);
         } catch (err) {
           console.error("[WA-BRIDGE] Gagal kirim event from_me:", err.message);
         }
@@ -168,7 +175,11 @@ async function startBridge() {
         const delayMs = Math.min(Math.max(Number(result.delayMs ?? 2500), 800), 6000);
         await sock.sendPresenceUpdate("composing", jid);
         await new Promise((r) => setTimeout(r, delayMs));
-        await sock.sendMessage(jid, { text: result.replyText });
+        const sent = await sock.sendMessage(jid, { text: result.replyText });
+        if (sent?.key?.id) {
+          botSentIds.add(sent.key.id);
+          if (botSentIds.size > 500) botSentIds.delete(botSentIds.values().next().value);
+        }
         await sock.sendPresenceUpdate("paused", jid);
         console.log(`[OUT] ${customerId}: ${result.replyText}`);
       } catch (err) {

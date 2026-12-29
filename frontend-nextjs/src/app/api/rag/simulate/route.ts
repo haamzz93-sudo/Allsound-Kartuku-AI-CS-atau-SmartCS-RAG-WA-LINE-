@@ -67,6 +67,7 @@ export async function POST(req: Request) {
       conversationMode: conv.mode,
       products: tenantProducts,
       messageText: message,
+      lastMatchedSku: conv.matchedSku,
     });
 
     if (rag.decision === "REPLIED" && rag.replyText) {
