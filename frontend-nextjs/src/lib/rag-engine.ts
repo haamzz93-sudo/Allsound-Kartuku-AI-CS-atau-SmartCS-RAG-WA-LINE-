@@ -1,4 +1,4 @@
-import type { BotDecision, Product, Tenant } from "./types";
+import type { BotDecision, Product, StyleExample, Tenant } from "./types";
 
 interface KnowledgeDoc {
   id: string;
@@ -122,11 +122,19 @@ function matchKnowledgeDoc(
   return best;
 }
 
+const LANG_LABELS: Record<string, string> = {
+  id: "Indonesia",
+  jv: "Jawa",
+  "zh-TW": "Mandarin Taiwan",
+  mix: "Campuran",
+};
+
 async function generateWithGemini(
   systemPrompt: string,
   verifiedContext: string,
   fallbackText: string,
-  userMessage: string
+  userMessage: string,
+  styleExamples: StyleExample[] = []
 ): Promise<{ text: string; usedGemini: boolean; note?: string }> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const model = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-flash-latest";
@@ -138,6 +146,17 @@ async function generateWithGemini(
       note: "GEMINI_API_KEY belum diisi",
     };
   }
+
+  const examplesBlock =
+    styleExamples.length > 0
+      ? `\n\nCONTOH GAYA BAHASA ADMIN ASLI (tiru sapaan, nada, dan bahasa pelanggan):\n${styleExamples
+          .slice(0, 8)
+          .map(
+            (ex) =>
+              `- [${LANG_LABELS[ex.languageTag] ?? ex.languageTag}] Pelanggan: "${ex.customerMessage}" -> Admin: "${ex.adminReply}"`
+          )
+          .join("\n")}`
+      : "";
 
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -152,7 +171,7 @@ async function generateWithGemini(
         system_instruction: {
           parts: [
             {
-              text: `${systemPrompt}\n\nATURAN KERAS:\n- Gunakan HANYA fakta dari bagian DATA TERVERIFIKASI di bawah.\n- Jangan pernah mengarang harga, kurs, atau stok.\n- Jawab singkat, santai, ramah, seperti admin toko manusia (maksimal 3 kalimat, jangan terdengar kaku seperti robot).`,
+              text: `${systemPrompt}${examplesBlock}\n\nATURAN KERAS:\n- Gunakan HANYA fakta dari bagian DATA TERVERIFIKASI di bawah.\n- Jangan pernah mengarang harga, kurs, atau stok.\n- Ikuti bahasa pelanggan (Indonesia santai, Jawa, Mandarin Taiwan/Traditional Chinese, atau campuran) seperti contoh admin asli.\n- Jawab singkat, santai, ramah, seperti admin toko manusia (maksimal 3 kalimat, jangan terdengar kaku seperti robot).`,
             },
           ],
         },
@@ -215,6 +234,7 @@ export async function runRagPipeline(params: {
   products: Product[];
   messageText: string;
   lastMatchedSku?: string | null;
+  styleExamples?: StyleExample[];
 }): Promise<RagResult> {
   const {
     tenant,
@@ -223,6 +243,7 @@ export async function runRagPipeline(params: {
     products,
     messageText,
     lastMatchedSku,
+    styleExamples = [],
   } = params;
 
   // 1. Respect human takeover strictly
@@ -311,7 +332,8 @@ export async function runRagPipeline(params: {
       promptToUse,
       verifiedContext,
       fallbackText,
-      messageText
+      messageText,
+      styleExamples
     );
 
     return {
@@ -335,7 +357,8 @@ export async function runRagPipeline(params: {
       promptToUse,
       `${docHit.doc.title}\n${docHit.doc.content}`,
       docHit.doc.content,
-      messageText
+      messageText,
+      styleExamples
     );
     return {
       decision: "REPLIED",

@@ -4,6 +4,7 @@ import {
   addInboundMessageRecord,
   findOrCreateConversationByExternalId,
   getBootstrapState,
+  getStyleExamples,
   recordSkippedDecision,
   updateConversationModeRecord,
 } from "@/lib/db";
@@ -90,6 +91,7 @@ export async function POST(req: Request) {
         u.assignedInstance === instanceName && u.customSystemPrompt.trim() !== ""
     );
 
+    const styleExamples = getStyleExamples(tenant.id);
     const rag = await runRagPipeline({
       tenant,
       systemPromptOverride: assignedUser?.customSystemPrompt,
@@ -97,6 +99,7 @@ export async function POST(req: Request) {
       products: tenantProducts,
       messageText: text,
       lastMatchedSku: conv.matchedSku,
+      styleExamples,
     });
 
     if (rag.decision === "REPLIED" && rag.replyText) {

@@ -16,6 +16,8 @@ import type {
   Conversation,
   ConversationMode,
   Product,
+  StyleExample,
+  StyleLanguage,
   Tenant,
   UserAccount,
   UserRole,
@@ -127,7 +129,56 @@ function initSchema(db: DatabaseSync) {
       created_at TEXT NOT NULL,
       FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS style_examples (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      language_tag TEXT NOT NULL DEFAULT 'id',
+      customer_message TEXT NOT NULL,
+      admin_reply TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
+
+  // Seed contoh gaya bahasa awal (Indonesia, Jawa, Mandarin Taiwan, Campuran)
+  // jika tabel style_examples masih kosong.
+  const styleCnt = db
+    .prepare("SELECT COUNT(*) AS cnt FROM style_examples")
+    .get();
+  if (Number(styleCnt?.cnt ?? 0) === 0) {
+    const insertStyle = db.prepare(
+      "INSERT INTO style_examples (tenant_id, language_tag, customer_message, admin_reply, created_at) VALUES (?, ?, ?, ?, ?)"
+    );
+    const nowLabel = "Starter";
+    insertStyle.run(
+      1,
+      "id",
+      "Halo kak, charger iPhone 20W ready?",
+      "Ready Kak! Adaptor Fast Charging USB-C 20W masih ada stoknya sesuai katalog. Kalau mau diambil langsung kabari aja ya.",
+      nowLabel
+    );
+    insertStyle.run(
+      1,
+      "jv",
+      "Mas, charger HP sing 20W isih ono po ora? Piro regane?",
+      "Isih ready, Mas! Regane sesuai data katalog ya, yen arep order langsung kabari wae.",
+      nowLabel
+    );
+    insertStyle.run(
+      1,
+      "zh-TW",
+      "請問20W快充頭還有現貨嗎？",
+      "有的喔！目前有現貨，價格以系統標示為準，需要幫您保留可以跟我說～",
+      nowLabel
+    );
+    insertStyle.run(
+      1,
+      "mix",
+      "Kak mau bayar GoPay gae ibu nang Indo piye carane?",
+      "Gampang banget Kak! Tinggal pilih layanan GoPay di Kartuku Taiwan, masukin nomor tujuan Indo sama nominalnya, terus bayar pakai TWD ya.",
+      nowLabel
+    );
+  }
 
   // Safe migration for existing SQLite files created before password_hash existed
   const cols = db.prepare("PRAGMA table_info(users)").all();
@@ -690,4 +741,58 @@ export function recordSkippedDecision(
      SET mode = ?, last_message_at = ?, last_decision = ?, matched_sku = ?, similarity_score = ?, decision_reason = ?, unread_count = unread_count + 1
      WHERE id = ?`
   ).run(nextMode, timestamp, decision, matchedSku, similarityScore, reason, conversationId);
+}
+
+export function getStyleExamples(tenantId: number): StyleExample[] {
+  const db = getDb();
+  return db
+    .prepare(
+      "SELECT * FROM style_examples WHERE tenant_id = ? ORDER BY id DESC"
+    )
+    .all(tenantId)
+    .map((r) => ({
+      id: Number(r.id),
+      tenantId: Number(r.tenant_id),
+      languageTag: (String(r.language_tag || "id") as StyleLanguage),
+      customerMessage: String(r.customer_message),
+      adminReply: String(r.admin_reply),
+      createdAt: String(r.created_at),
+    }));
+}
+
+export function addStyleExample(input: {
+  tenantId: number;
+  languageTag: StyleLanguage;
+  customerMessage: string;
+  adminReply: string;
+}): StyleExample {
+  const db = getDb();
+  const createdAt = new Date().toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+  });
+  const res = db
+    .prepare(
+      "INSERT INTO style_examples (tenant_id, language_tag, customer_message, admin_reply, created_at) VALUES (?, ?, ?, ?, ?)"
+    )
+    .run(
+      input.tenantId,
+      input.languageTag,
+      input.customerMessage.trim(),
+      input.adminReply.trim(),
+      createdAt
+    );
+  return {
+    id: Number(res.lastInsertRowid),
+    tenantId: input.tenantId,
+    languageTag: input.languageTag,
+    customerMessage: input.customerMessage.trim(),
+    adminReply: input.adminReply.trim(),
+    createdAt,
+  };
+}
+
+export function deleteStyleExample(id: number): void {
+  const db = getDb();
+  db.prepare("DELETE FROM style_examples WHERE id = ?").run(id);
 }

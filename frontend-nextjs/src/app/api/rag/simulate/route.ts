@@ -3,6 +3,7 @@ import {
   addBotMessageRecord,
   addInboundMessageRecord,
   getBootstrapState,
+  getStyleExamples,
   recordSkippedDecision,
 } from "@/lib/db";
 import { runRagPipeline } from "@/lib/rag-engine";
@@ -60,7 +61,8 @@ export async function POST(req: Request) {
     // Save inbound customer message first
     const inboundMsg = addInboundMessageRecord(conversationId, message, timestamp);
 
-    // Run RAG + deterministic stock guard + Gemini
+    // Run RAG + deterministic stock guard + Gemini (with few-shot style examples)
+    const styleExamples = getStyleExamples(tenant.id);
     const rag = await runRagPipeline({
       tenant,
       systemPromptOverride: assignedUser?.customSystemPrompt,
@@ -68,6 +70,7 @@ export async function POST(req: Request) {
       products: tenantProducts,
       messageText: message,
       lastMatchedSku: conv.matchedSku,
+      styleExamples,
     });
 
     if (rag.decision === "REPLIED" && rag.replyText) {

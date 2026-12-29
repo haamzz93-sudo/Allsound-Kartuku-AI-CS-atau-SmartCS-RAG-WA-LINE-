@@ -79,3 +79,14 @@ export interface ChannelConnection {
   webhookUrl: string;
   lastConnectedAt: string;
 }
+
+export type StyleLanguage = "id" | "jv" | "zh-TW" | "mix";
+
+export interface StyleExample {
+  id: number;
+  tenantId: number;
+  languageTag: StyleLanguage;
+  customerMessage: string;
+  adminReply: string;
+  createdAt: string;
+}
