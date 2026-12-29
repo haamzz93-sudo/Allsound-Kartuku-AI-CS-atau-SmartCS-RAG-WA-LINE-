@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { updateConversationModeRecord } from "@/lib/db";
+import { requireSession } from "@/lib/security";
 import type { BotDecision, ConversationMode } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -9,6 +10,9 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireSession();
+  if (auth.error) return auth.error;
+
   try {
     const { id } = await context.params;
     const body = (await req.json()) as {

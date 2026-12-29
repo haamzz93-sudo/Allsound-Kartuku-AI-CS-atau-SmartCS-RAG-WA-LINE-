@@ -9,6 +9,8 @@ import {
   updateConversationModeRecord,
 } from "@/lib/db";
 import { runRagPipeline } from "@/lib/rag-engine";
+import { notifyCsEscalation } from "@/lib/notify";
+import { safeSecretEqual } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +23,7 @@ export async function POST(req: Request) {
   const expectedSecret = process.env.WEBHOOK_SECRET?.trim();
   if (expectedSecret) {
     const provided = req.headers.get("x-webhook-secret")?.trim() ?? "";
-    if (provided !== expectedSecret) {
+    if (!safeSecretEqual(provided, expectedSecret)) {
       return NextResponse.json({ error: "Unauthorized webhook" }, { status: 401 });
     }
   }
@@ -133,6 +135,17 @@ export async function POST(req: Request) {
       rag.reason,
       nextMode
     );
+
+    // Kirim notifikasi ke CS (email & simpan log ke SQLite) tanpa memblokir error
+    notifyCsEscalation({
+      conversationId: conv.id,
+      customerName,
+      customerId,
+      channel: conv.channel,
+      eventType: nextMode,
+      reason: rag.reason,
+      lastMessage: text,
+    }).catch(() => {});
 
     return NextResponse.json({
       shouldReply: false,

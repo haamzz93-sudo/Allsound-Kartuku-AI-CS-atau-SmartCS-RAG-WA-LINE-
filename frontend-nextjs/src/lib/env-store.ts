@@ -27,7 +27,7 @@ export interface EnvEntry {
 
 const ROOT_ENV_PATH = path.resolve(process.cwd(), "..", ".env");
 const FE_ENV_PATH = path.resolve(process.cwd(), ".env.local");
-const SYNC_TO_FE_PREFIXES = ["GEMINI_", "LINE_", "WA_CLOUD_", "NEXT_PUBLIC_"];
+const SYNC_TO_FE_PREFIXES = ["GEMINI_", "LINE_", "WA_CLOUD_", "NEXT_PUBLIC_", "SMTP_", "NOTIFY_"];
 
 const ENV_GUIDES: Record<string, EnvGuide> = {
   APP_ENV: {
@@ -369,6 +369,50 @@ const ENV_GUIDES: Record<string, EnvGuide> = {
       "Saat di VPS dengan Nginx, isi menjadi https://domainkamu.com/api.",
     ],
     isSecret: false,
+  },
+  NOTIFY_CS_EMAIL: {
+    category: "Notifikasi CS (Email)",
+    label: "Email Tujuan Alert CS",
+    howToGet: "Isi email CS / admin penerima notifikasi saat chat Perlu Admin atau Ambil Alih.",
+    steps: [
+      "Contoh: antigravitypityai@gmail.com (default aktif).",
+      "Setiap chat stok 0 atau di luar katalog otomatis dicatat di tabel cs_notifications dan dikirim ke email ini jika SMTP sudah aktif.",
+    ],
+    isSecret: false,
+  },
+  SMTP_HOST: {
+    category: "Notifikasi CS (Email)",
+    label: "Host SMTP",
+    howToGet: "Default Gmail adalah 'smtp.gmail.com'.",
+    steps: ["Biarkan 'smtp.gmail.com' jika memakai email Gmail."],
+    isSecret: false,
+  },
+  SMTP_PORT: {
+    category: "Notifikasi CS (Email)",
+    label: "Port SMTP",
+    howToGet: "Default SSL Gmail adalah 465.",
+    steps: ["Gunakan 465 (SSL) atau 587 (TLS)."],
+    isSecret: false,
+  },
+  SMTP_USER: {
+    category: "Notifikasi CS (Email)",
+    label: "Akun Pengirim SMTP (Gmail)",
+    howToGet: "Isi alamat email Gmail pengirim (contoh: antigravitypityai@gmail.com).",
+    steps: ["Aktifkan 2-Step Verification di Google Account terlebih dahulu."],
+    setupUrl: "https://myaccount.google.com/apppasswords",
+    isSecret: false,
+  },
+  SMTP_PASS: {
+    category: "Notifikasi CS (Email)",
+    label: "App Password SMTP Gmail",
+    howToGet: "Buat 16 karakter App Password di Google Account -> Security -> App passwords.",
+    steps: [
+      "Buka https://myaccount.google.com/apppasswords (login ke Gmail pengirim).",
+      "Buat App Password baru bernama 'SmartCS RAG'.",
+      "Tempel 16 karakter tersebut ke sini (JANGAN pakai password Gmail biasa).",
+    ],
+    setupUrl: "https://myaccount.google.com/apppasswords",
+    isSecret: true,
   },
 };
 

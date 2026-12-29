@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { updateTenantRecord } from "@/lib/db";
+import { requireSession } from "@/lib/security";
 import type { Tenant } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -9,6 +10,9 @@ export async function PUT(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireSession(["super_admin", "tenant_admin"]);
+  if (auth.error) return auth.error;
+
   try {
     const { id } = await context.params;
     const body = (await req.json()) as Tenant;

@@ -7,11 +7,16 @@ import {
   recordSkippedDecision,
 } from "@/lib/db";
 import { runRagPipeline } from "@/lib/rag-engine";
+import { requireSession } from "@/lib/security";
+import { notifyCsEscalation } from "@/lib/notify";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const auth = await requireSession();
+  if (auth.error) return auth.error;
+
   try {
     const body = (await req.json()) as {
       conversationId?: number;
@@ -102,6 +107,16 @@ export async function POST(req: Request) {
       rag.reason,
       nextMode
     );
+
+    notifyCsEscalation({
+      conversationId,
+      customerName: conv.customerName,
+      customerId: conv.customerId,
+      channel: conv.channel,
+      eventType: nextMode,
+      reason: rag.reason,
+      lastMessage: message,
+    }).catch(() => {});
 
     return NextResponse.json({
       inboundMsg,

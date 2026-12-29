@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { createUserRecord } from "@/lib/db";
+import { requireSession } from "@/lib/security";
 import type { UserAccount } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const auth = await requireSession(["super_admin", "tenant_admin"]);
+  if (auth.error) return auth.error;
+
   try {
     const body = (await req.json()) as Omit<UserAccount, "id" | "lastLoginAt">;
     if (!body.name?.trim() || !body.email?.trim()) {

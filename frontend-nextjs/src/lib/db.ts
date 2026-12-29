@@ -138,6 +138,17 @@ function initSchema(db: DatabaseSync) {
       admin_reply TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS cs_notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      conversation_id INTEGER NOT NULL,
+      event_type TEXT NOT NULL,
+      target TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      body TEXT NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 
   // Seed contoh gaya bahasa awal (Indonesia, Jawa, Mandarin Taiwan, Campuran)
@@ -795,4 +806,49 @@ export function addStyleExample(input: {
 export function deleteStyleExample(id: number): void {
   const db = getDb();
   db.prepare("DELETE FROM style_examples WHERE id = ?").run(id);
+}
+
+export function recordNotification(input: {
+  conversationId: number;
+  eventType: string;
+  target: string;
+  subject: string;
+  body: string;
+  status: string;
+}): void {
+  const db = getDb();
+  const createdAt = new Date().toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  db.prepare(
+    "INSERT INTO cs_notifications (conversation_id, event_type, target, subject, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+  ).run(
+    input.conversationId,
+    input.eventType,
+    input.target,
+    input.subject,
+    input.body,
+    input.status,
+    createdAt
+  );
+}
+
+export function getRecentNotifications(limit = 30) {
+  const db = getDb();
+  return db
+    .prepare("SELECT * FROM cs_notifications ORDER BY id DESC LIMIT ?")
+    .all(limit)
+    .map((r) => ({
+      id: Number(r.id),
+      conversationId: Number(r.conversation_id),
+      eventType: String(r.event_type),
+      target: String(r.target),
+      subject: String(r.subject),
+      body: String(r.body),
+      status: String(r.status),
+      createdAt: String(r.created_at),
+    }));
 }
