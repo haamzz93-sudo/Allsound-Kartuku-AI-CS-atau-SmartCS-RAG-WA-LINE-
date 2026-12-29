@@ -234,10 +234,12 @@ export function DynamicIslandHeader({
       <div className="mx-auto flex max-w-6xl items-center justify-center gap-2.5">
         {/* Main Dark Frosted Dynamic Island (expands on toast / shrinks in inbox) */}
         <div
-          className={`relative flex w-full items-center justify-between gap-2 rounded-full border border-white/20 bg-[#1a2224]/90 text-white shadow-[0_18px_42px_-12px_rgba(15,23,22,0.52),inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            compactMode
-              ? "max-w-2xl px-2.5 py-1.5 sm:px-3"
-              : "max-w-3xl px-3 py-2 sm:px-3.5"
+          className={`relative flex w-full min-w-0 items-center justify-between gap-2 rounded-full border border-white/20 bg-[#1a2224]/90 text-white shadow-[0_18px_42px_-12px_rgba(15,23,22,0.52),inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            welcomeToast
+              ? "max-w-4xl px-3 py-2"
+              : compactMode
+                ? "max-w-2xl px-2.5 py-1.5 sm:px-3"
+                : "max-w-3xl px-3 py-2 sm:px-3.5"
           }`}
         >
           {/* Left: Brand Logo */}
@@ -263,20 +265,27 @@ export function DynamicIslandHeader({
 
           {/* Center: Only show welcome toast pill when active (nav lives in ≡ menu & Dashboard cards) */}
           {welcomeToast && (
-            <div className="animate-msg-in flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/20 px-3.5 py-1 text-xs font-medium text-emerald-200">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-              <span className="max-w-[200px] truncate sm:max-w-none">
-                Selamat datang, {currentUser.name}!
+            <div className="animate-msg-in flex min-w-0 items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/20 px-3 py-1 text-xs font-medium text-emerald-200">
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-400" />
+              <span className="truncate">
+                <span className="sm:hidden">Selamat datang!</span>
+                <span className="hidden sm:inline">
+                  Selamat datang, {currentUser.name.split(" (")[0]}!
+                </span>
               </span>
             </div>
           )}
 
-          {/* Right: User pill, Logout, Sound Toggle, Menu */}
+          {/* Right: User pill (hidden during welcome toast to prevent crowding), Logout, Sound Toggle, Menu */}
           <div className="flex shrink-0 items-center gap-1.5">
-            <div className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 md:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span className="max-w-[110px] truncate">{currentUser.name}</span>
-            </div>
+            {!welcomeToast && (
+              <div className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 md:inline-flex">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                <span className="max-w-[130px] truncate">
+                  {currentUser.name.split(" (")[0]}
+                </span>
+              </div>
+            )}
 
             <button
               type="button"
@@ -286,7 +295,7 @@ export function DynamicIslandHeader({
               }}
               title="Keluar"
               aria-label="Keluar"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/10 text-emerald-200 transition hover:bg-rose-500/25 hover:text-rose-200"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-emerald-200 transition hover:bg-rose-500/25 hover:text-rose-200"
             >
               <LogOut className="h-3.5 w-3.5" strokeWidth={1.8} />
             </button>
@@ -296,7 +305,7 @@ export function DynamicIslandHeader({
               onClick={handleToggleSound}
               title={muted ? "Aktifkan suara klik" : "Matikan suara klik"}
               aria-label={muted ? "Aktifkan suara" : "Matikan suara"}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition hover:bg-white/20"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition hover:bg-white/20"
             >
               {muted ? (
                 <VolumeX className="h-3.5 w-3.5" strokeWidth={1.8} />
