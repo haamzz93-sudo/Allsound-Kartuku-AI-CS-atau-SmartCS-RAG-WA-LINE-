@@ -19,6 +19,11 @@ export const metadata: Metadata = {
   title: "SmartCS RAG — Allsound & Kartuku Taiwan",
   description:
     "Dashboard layanan pelanggan otomatis multi-kanal WhatsApp dan LINE berbasis RAG dengan integrasi API produk dan multi-tenant SaaS.",
+  icons: {
+    icon: "/images/smartcs-logo.jpg",
+    shortcut: "/images/smartcs-logo.jpg",
+    apple: "/images/smartcs-logo.jpg",
+  },
 };
 
 export default function RootLayout({
