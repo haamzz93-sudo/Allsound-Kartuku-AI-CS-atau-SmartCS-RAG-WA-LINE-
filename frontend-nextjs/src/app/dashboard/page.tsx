@@ -45,7 +45,11 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const saved = window.localStorage.getItem("smartcs_sidebar_collapsed");
-    if (saved === "1") setSidebarCollapsed(true);
+    if (saved === "1") {
+      setSidebarCollapsed(true);
+    } else if (saved === null && window.innerWidth < 1100) {
+      setSidebarCollapsed(true);
+    }
   }, []);
 
   const handleToggleSidebar = () => {

@@ -125,15 +125,17 @@ function matchKnowledgeDoc(
 async function generateWithGemini(
   systemPrompt: string,
   verifiedContext: string,
+  fallbackText: string,
   userMessage: string
-): Promise<{ text: string; usedGemini: boolean }> {
+): Promise<{ text: string; usedGemini: boolean; note?: string }> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const model = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-flash-latest";
 
   if (!apiKey || apiKey.includes("CHANGE_ME")) {
     return {
-      text: verifiedContext,
+      text: fallbackText,
       usedGemini: false,
+      note: "GEMINI_API_KEY belum diisi",
     };
   }
 
@@ -145,11 +147,12 @@ async function generateWithGemini(
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(12000),
       body: JSON.stringify({
         system_instruction: {
           parts: [
             {
-              text: `${systemPrompt}\n\nATURAN KERAS:\n- Gunakan HANYA fakta dari bagian DATA TERVERIFIKASI di bawah.\n- Jangan pernah mengarang harga, kurs, atau stok.\n- Jawab singkat dan natural (maksimal 3 kalimat).`,
+              text: `${systemPrompt}\n\nATURAN KERAS:\n- Gunakan HANYA fakta dari bagian DATA TERVERIFIKASI di bawah.\n- Jangan pernah mengarang harga, kurs, atau stok.\n- Jawab singkat, santai, ramah, seperti admin toko manusia (maksimal 3 kalimat, jangan terdengar kaku seperti robot).`,
             },
           ],
         },
@@ -164,7 +167,7 @@ async function generateWithGemini(
           },
         ],
         generationConfig: {
-          temperature: 0.3,
+          temperature: 0.4,
           maxOutputTokens: 512,
           thinkingConfig: {
             thinkingBudget: 0,
@@ -175,8 +178,9 @@ async function generateWithGemini(
 
     if (!res.ok) {
       return {
-        text: `${verifiedContext} (Catatan: respons fallback lokal, Gemini HTTP ${res.status}.)`,
+        text: fallbackText,
         usedGemini: false,
+        note: `Gemini HTTP ${res.status}`,
       };
     }
 
@@ -187,11 +191,20 @@ async function generateWithGemini(
     };
     const reply = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
     if (!reply) {
-      return { text: verifiedContext, usedGemini: false };
+      return {
+        text: fallbackText,
+        usedGemini: false,
+        note: "Respons Gemini kosong",
+      };
     }
     return { text: reply, usedGemini: true };
-  } catch {
-    return { text: verifiedContext, usedGemini: false };
+  } catch (err) {
+    const isTimeout = err instanceof Error && err.name === "TimeoutError";
+    return {
+      text: fallbackText,
+      usedGemini: false,
+      note: isTimeout ? "Gemini timeout (>12s)" : "Koneksi Gemini gagal",
+    };
   }
 }
 
@@ -286,8 +299,15 @@ export async function runRagPipeline(params: {
       `Stok Tersedia: ${product.stock} unit`,
     ].join("\n");
 
+    const fallbackText = `Ready Kak! Untuk ${product.name} (${product.sku}) sekarang masih ada ${product.stock} unit, harganya NT$ ${product.priceTwd}. Kalau mau pesan atau tanya detail lain, langsung kabari aja ya.`;
+
     const promptToUse = systemPromptOverride?.trim() || tenant.systemPrompt;
-    const generated = await generateWithGemini(promptToUse, verifiedContext, messageText);
+    const generated = await generateWithGemini(
+      promptToUse,
+      verifiedContext,
+      fallbackText,
+      messageText
+    );
 
     return {
       decision: "REPLIED",
@@ -295,7 +315,9 @@ export async function runRagPipeline(params: {
       matchedSku: product.sku,
       similarityScore: score,
       reason: `SKU ${product.sku} tersedia (stok: ${product.stock})${
-        generated.usedGemini ? " · dirangkai oleh Gemini." : " · fallback fakta DB."
+        generated.usedGemini
+          ? " · dirangkai oleh Gemini."
+          : ` · fallback fakta DB (${generated.note ?? "tanpa Gemini"}).`
       }`,
       usedGemini: generated.usedGemini,
     };
@@ -307,6 +329,7 @@ export async function runRagPipeline(params: {
     const generated = await generateWithGemini(
       promptToUse,
       `${docHit.doc.title}\n${docHit.doc.content}`,
+      docHit.doc.content,
       messageText
     );
     return {
@@ -315,7 +338,9 @@ export async function runRagPipeline(params: {
       matchedSku: null,
       similarityScore: docHit.score,
       reason: `Cocok dengan panduan RAG: ${docHit.doc.title}${
-        generated.usedGemini ? " · dirangkai oleh Gemini." : " · fallback dokumen."
+        generated.usedGemini
+          ? " · dirangkai oleh Gemini."
+          : ` · fallback dokumen (${generated.note ?? "tanpa Gemini"}).`
       }`,
       usedGemini: generated.usedGemini,
     };

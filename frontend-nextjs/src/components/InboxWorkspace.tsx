@@ -8,6 +8,8 @@ import {
   UserCheck,
   AlertCircle,
   ShieldCheck,
+  ArrowLeft,
+  X,
 } from "lucide-react";
 import type { Conversation, ConversationMode } from "@/lib/types";
 
@@ -53,6 +55,8 @@ export function InboxWorkspace({
   const [draft, setDraft] = useState("");
   const [composerMode, setComposerMode] = useState<"admin" | "simulate">("simulate");
   const [simulating, setSimulating] = useState(false);
+  const [mobileShowChat, setMobileShowChat] = useState(false);
+  const [showAuditDrawer, setShowAuditDrawer] = useState(false);
 
   const filtered = conversations.filter((conv) => {
     const matchesFilter = filter === "ALL" || conv.mode === filter;
@@ -86,9 +90,13 @@ export function InboxWorkspace({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-1 overflow-hidden">
+    <div className="relative flex h-full min-h-0 flex-1 overflow-hidden">
       {/* Column 1: Thread list */}
-      <section className="liquid-panel flex w-80 shrink-0 flex-col border-r">
+      <section
+        className={`liquid-panel flex flex-col border-r lg:flex lg:w-72 lg:shrink-0 xl:w-80 ${
+          mobileShowChat ? "hidden" : "w-full flex-1 lg:flex-none"
+        }`}
+      >
         <div className="space-y-2 border-b border-[var(--border-hairline)] p-3">
           <div className="relative">
             <Search
@@ -129,8 +137,10 @@ export function InboxWorkspace({
 
         <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-hairline)]">
           {filtered.length === 0 ? (
-            <div className="p-6 text-center text-xs text-[var(--text-muted)]">
-              Tidak ada percakapan yang sesuai filter.
+            <div className="p-6 text-center text-xs leading-relaxed text-[var(--text-muted)]">
+              {conversations.length === 0
+                ? "Belum ada chat masuk. Kirim pesan ke nomor WhatsApp yang sudah di-scan untuk melihat chat real-time di sini."
+                : "Tidak ada percakapan yang sesuai filter."}
             </div>
           ) : (
             filtered.map((conv) => {
@@ -140,7 +150,10 @@ export function InboxWorkspace({
                 <button
                   key={conv.id}
                   type="button"
-                  onClick={() => onSelect(conv.id)}
+                  onClick={() => {
+                    onSelect(conv.id);
+                    setMobileShowChat(true);
+                  }}
                   className={`flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${
                     isSelected
                       ? "bg-[var(--accent-soft)]/70"
@@ -193,24 +206,49 @@ export function InboxWorkspace({
       </section>
 
       {/* Column 2: Chat stream */}
-      <section className="flex min-w-0 flex-1 flex-col bg-transparent">
+      <section
+        className={`min-w-0 flex-1 flex-col bg-transparent lg:flex ${
+          mobileShowChat ? "flex" : "hidden"
+        }`}
+      >
         {!active ? (
-          <div className="flex flex-1 items-center justify-center p-8 text-sm text-[var(--text-muted)]">
-            Pilih percakapan di sebelah kiri untuk mulai meninjau atau membalas.
+          <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-[var(--text-muted)]">
+            {conversations.length === 0
+              ? "Menunggu pesan masuk dari WhatsApp yang sudah di-scan."
+              : "Pilih percakapan di sebelah kiri untuk mulai meninjau atau membalas."}
           </div>
         ) : (
           <>
-            <header className="liquid-panel flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-soft)] px-4">
-              <div className="min-w-0">
-                <h2 className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                  {active.customerName}
-                </h2>
-                <p className="truncate font-[family-name:var(--font-mono)] text-[11px] text-[var(--text-muted)]">
-                  {CHANNEL_LABEL[active.channel]} · {active.instanceName} ·{" "}
-                  {active.customerId}
-                </p>
+            <header className="liquid-panel flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-soft)] px-3 sm:px-4">
+              <div className="flex min-w-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMobileShowChat(false)}
+                  aria-label="Kembali ke daftar chat"
+                  className="liquid-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-primary)] lg:hidden"
+                >
+                  <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+                </button>
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                    {active.customerName}
+                  </h2>
+                  <p className="truncate font-[family-name:var(--font-mono)] text-[11px] text-[var(--text-muted)]">
+                    {CHANNEL_LABEL[active.channel]} · {active.instanceName} ·{" "}
+                    {active.customerId}
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAuditDrawer((v) => !v)}
+                  title="Lihat Audit Keputusan RAG"
+                  className="liquid-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] whitespace-nowrap xl:hidden"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.75} />
+                  <span className="hidden sm:inline">Audit</span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -221,7 +259,7 @@ export function InboxWorkspace({
                         : "BOT_ACTIVE"
                     )
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3 ${
                     active.mode === "BOT_ACTIVE"
                       ? "liquid-btn text-[var(--text-primary)]"
                       : "liquid-btn-primary"
@@ -229,20 +267,22 @@ export function InboxWorkspace({
                 >
                   {active.mode === "BOT_ACTIVE" ? (
                     <>
-                      <UserCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      Ambil Alih Manual
+                      <UserCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                      <span className="hidden sm:inline">Ambil Alih</span>
+                      <span className="sm:hidden">Manual</span>
                     </>
                   ) : (
                     <>
-                      <Bot className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      Aktifkan Bot Kembali
+                      <Bot className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                      <span className="hidden sm:inline">Aktifkan Bot</span>
+                      <span className="sm:hidden">Bot</span>
                     </>
                   )}
                 </button>
               </div>
             </header>
 
-            <div className="flex-1 space-y-3 overflow-y-auto p-5">
+            <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-5">
               {active.messages.map((msg) => {
                 const isInbound = msg.direction === "inbound";
                 const isBot = msg.direction === "outbound_bot";
@@ -299,29 +339,29 @@ export function InboxWorkspace({
               className="liquid-panel space-y-2 border-t border-[var(--border-soft)] p-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex rounded-lg border border-white/80 bg-white/45 p-0.5">
+                <div className="inline-flex shrink-0 rounded-lg border border-white/80 bg-white/45 p-0.5">
                   <button
                     type="button"
                     onClick={() => setComposerMode("simulate")}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                       composerMode === "simulate"
                         ? "liquid-btn-primary"
                         : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     }`}
                   >
-                    <Bot className="h-3 w-3" strokeWidth={1.75} />
-                    Tes Bot RAG (sbg Customer)
+                    <Bot className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+                    Tes Bot RAG
                   </button>
                   <button
                     type="button"
                     onClick={() => setComposerMode("admin")}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                       composerMode === "admin"
                         ? "liquid-btn-dark"
                         : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     }`}
                   >
-                    <UserCheck className="h-3 w-3" strokeWidth={1.75} />
+                    <UserCheck className="h-3 w-3 shrink-0" strokeWidth={1.75} />
                     Balas Admin
                   </button>
                 </div>
@@ -363,17 +403,33 @@ export function InboxWorkspace({
         )}
       </section>
 
-      {/* Column 3: RAG Guardrail inspector */}
+      {/* Column 3: RAG Guardrail inspector (inline on xl, drawer on smaller screens) */}
       {active && (
-        <aside className="liquid-panel hidden w-72 shrink-0 flex-col border-l xl:flex">
-          <div className="flex h-14 items-center gap-2 border-b border-[var(--border-soft)] px-4">
-            <ShieldCheck
-              className="h-4 w-4 text-[var(--accent)]"
-              strokeWidth={1.75}
-            />
-            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-              Audit Keputusan RAG
-            </h3>
+        <aside
+          className={`liquid-panel flex-col border-l xl:static xl:flex xl:w-72 xl:shrink-0 ${
+            showAuditDrawer
+              ? "fixed inset-y-0 right-0 z-40 flex w-72 max-w-[85vw] shadow-2xl"
+              : "hidden"
+          }`}
+        >
+          <div className="flex h-14 items-center justify-between gap-2 border-b border-[var(--border-soft)] px-4">
+            <div className="flex items-center gap-2">
+              <ShieldCheck
+                className="h-4 w-4 text-[var(--accent)]"
+                strokeWidth={1.75}
+              />
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                Audit Keputusan RAG
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAuditDrawer(false)}
+              aria-label="Tutup panel audit"
+              className="liquid-btn flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] xl:hidden"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
           </div>
           <div className="space-y-4 overflow-y-auto p-4 text-xs">
             <div>
