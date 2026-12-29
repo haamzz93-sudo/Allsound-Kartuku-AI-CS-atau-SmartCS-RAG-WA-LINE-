@@ -112,6 +112,47 @@ export default function DashboardPage() {
     };
   }, [router]);
 
+  // Auto-refresh percakapan realtime setiap 3 detik saat tab aktif
+  useEffect(() => {
+    if (loading || !currentUser || loadError) return;
+    let inFlight = false;
+    let disposed = false;
+
+    const syncConversations = async () => {
+      if (inFlight || disposed || document.visibilityState !== "visible") return;
+      inFlight = true;
+      try {
+        const res = await fetch("/api/state", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as BootstrapResponse;
+        if (disposed) return;
+        setConversations(data.conversations);
+        setSelectedConvId((prev) => {
+          if (prev !== null && data.conversations.some((c) => c.id === prev)) {
+            return prev;
+          }
+          return prev;
+        });
+      } catch {
+        // Diam-diam abaikan error jaringan sementara
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const timer = window.setInterval(syncConversations, 3000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") syncConversations();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [loading, currentUser, loadError]);
+
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");

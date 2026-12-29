@@ -239,6 +239,10 @@ export async function runRagPipeline(params: {
 
   let productHit = matchProduct(messageText, products);
   const docHit = matchKnowledgeDoc(messageText, tenant.id);
+  const isHowToQuery =
+    /\b(cara|gimana|bagaimana|langkah|panduan|tutorial|pakai|bayar)\b/i.test(
+      messageText
+    );
 
   // Follow-up context: jika customer hanya bertanya "ready?", "stok?", "harga?",
   // gunakan SKU terakhir yang dibahas pada percakapan ini.
@@ -253,8 +257,9 @@ export async function runRagPipeline(params: {
     }
   }
 
-  // 2. Prioritize product match when present and stronger than doc hit
-  if (productHit && (!docHit || productHit.score >= docHit.score)) {
+  // 2. Prioritize knowledge doc for how-to/guide questions; otherwise product match
+  const preferDoc = Boolean(docHit && isHowToQuery && docHit.score >= tenant.minSimilarity);
+  if (!preferDoc && productHit && (!docHit || productHit.score >= docHit.score)) {
     const { product, score } = productHit;
 
     if (score < tenant.minSimilarity) {
