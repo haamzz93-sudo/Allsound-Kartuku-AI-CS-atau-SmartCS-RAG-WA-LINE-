@@ -12,7 +12,6 @@ import {
   Cpu,
   Lock,
   Zap,
-  CheckCircle2,
 } from "lucide-react";
 import { LiveChatDemo } from "@/components/LiveChatDemo";
 
@@ -96,11 +95,6 @@ export default function LandingPage() {
       <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-12 sm:px-6 sm:py-16">
         <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
           <div className="animate-panel-fade space-y-5 lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/90 bg-white/70 px-3 py-1 text-[11px] font-medium text-[var(--accent)] shadow-sm backdrop-blur-md">
-              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
-              Indonesia · Jawa · Mandarin Taiwan
-            </div>
-
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:text-4xl">
               Layanan pelanggan otomatis berbasis RAG untuk WhatsApp &amp; LINE.
             </h1>
