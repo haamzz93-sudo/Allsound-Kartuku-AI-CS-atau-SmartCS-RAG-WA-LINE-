@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SidebarNav, type NavTab } from "@/components/SidebarNav";
+import {
+  DynamicIslandHeader,
+  type NavTab,
+} from "@/components/DynamicIslandHeader";
+import { DashboardOverview } from "@/components/DashboardOverview";
 import { InboxWorkspace } from "@/components/InboxWorkspace";
 import { ProductCatalog } from "@/components/ProductCatalog";
 import { PromptSettings } from "@/components/PromptSettings";
 import { ChannelsPanel } from "@/components/ChannelsPanel";
 import { AccountsPanel } from "@/components/AccountsPanel";
 import { EnvConfigPanel } from "@/components/EnvConfigPanel";
+import { playNotify } from "@/lib/ui-sound";
 import type {
   BotDecision,
   ChannelConnection,
@@ -33,8 +38,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
-  const [activeTab, setActiveTab] = useState<NavTab>("inbox");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [activeTab, setActiveTab] = useState<NavTab>("overview");
+  const prevNeedsAdminRef = useRef<number | null>(null);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -42,23 +47,6 @@ export default function DashboardPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeTenantId, setActiveTenantId] = useState<number>(1);
   const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem("smartcs_sidebar_collapsed");
-    if (saved === "1") {
-      setSidebarCollapsed(true);
-    } else if (saved === null && window.innerWidth < 1100) {
-      setSidebarCollapsed(true);
-    }
-  }, []);
-
-  const handleToggleSidebar = () => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      window.localStorage.setItem("smartcs_sidebar_collapsed", next ? "1" : "0");
-      return next;
-    });
-  };
 
   useEffect(() => {
     let cancelled = false;
@@ -127,6 +115,16 @@ export default function DashboardPage() {
         const data = (await res.json()) as BootstrapResponse;
         if (disposed) return;
         setConversations(data.conversations);
+        const currentNeedsAdmin = data.conversations.filter(
+          (c) => c.mode === "NEEDS_ADMIN"
+        ).length;
+        if (
+          prevNeedsAdminRef.current !== null &&
+          currentNeedsAdmin > prevNeedsAdminRef.current
+        ) {
+          playNotify();
+        }
+        prevNeedsAdminRef.current = currentNeedsAdmin;
         setSelectedConvId((prev) => {
           if (prev !== null && data.conversations.some((c) => c.id === prev)) {
             return prev;
@@ -339,8 +337,19 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="glass-stage flex h-screen w-screen overflow-hidden">
-      <SidebarNav
+    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#f4f7f7]">
+      {/* Subtle Nano Banana Glass Backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-cover bg-center opacity-55"
+        style={{ backgroundImage: "url('/images/glass-backdrop.jpg')" }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-gradient-to-b from-white/55 via-white/35 to-[#eaf0ef]/80"
+      />
+
+      <DynamicIslandHeader
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         tenants={tenants}
@@ -349,22 +358,35 @@ export default function DashboardPage() {
         currentUser={currentUser}
         onLogout={handleLogout}
         needsAdminCount={needsAdminCount}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={handleToggleSidebar}
       />
+
       <main
         key={activeTab}
-        className="animate-panel-fade min-w-0 flex-1 overflow-hidden"
+        className="animate-panel-fade relative z-10 min-h-0 min-w-0 flex-1 overflow-hidden"
       >
-        {activeTab === "inbox" && (
-          <InboxWorkspace
+        {activeTab === "overview" && (
+          <DashboardOverview
+            currentUser={currentUser}
+            tenant={activeTenant}
             conversations={tenantConversations}
-            selectedId={selectedConvId}
-            onSelect={setSelectedConvId}
-            onChangeMode={handleChangeMode}
-            onSendAdminMessage={handleSendAdminMessage}
-            onSimulateCustomerMessage={handleSimulateCustomerMessage}
+            products={tenantProducts}
+            channels={tenantChannels}
+            onNavigate={setActiveTab}
           />
+        )}
+        {activeTab === "inbox" && (
+          <div className="mx-auto flex h-full max-w-[1400px] px-0 pb-0 sm:px-4 sm:pb-4">
+            <div className="liquid-glass flex min-h-0 w-full flex-1 overflow-hidden sm:rounded-3xl">
+              <InboxWorkspace
+                conversations={tenantConversations}
+                selectedId={selectedConvId}
+                onSelect={setSelectedConvId}
+                onChangeMode={handleChangeMode}
+                onSendAdminMessage={handleSendAdminMessage}
+                onSimulateCustomerMessage={handleSimulateCustomerMessage}
+              />
+            </div>
+          </div>
         )}
         {activeTab === "products" && (
           <ProductCatalog products={tenantProducts} />
