@@ -33,6 +33,22 @@ interface BootstrapResponse {
   dbFile: string;
 }
 
+const ALL_TABS: NavTab[] = [
+  "overview",
+  "inbox",
+  "products",
+  "prompt",
+  "channels",
+  "accounts",
+  "env",
+];
+
+function getAllowedTabs(role: UserAccount["role"]): NavTab[] {
+  if (role === "super_admin") return ALL_TABS;
+  if (role === "tenant_admin") return ALL_TABS.filter((t) => t !== "env");
+  return ["overview", "inbox", "products"];
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -78,10 +94,32 @@ export default function DashboardPage() {
             ? (data.tenants[0]?.id ?? 1)
             : (meData.user.tenantId ?? data.tenants[0]?.id ?? 1);
         setActiveTenantId(initialTenantId);
-        const firstConv = data.conversations.find(
+
+        // Restore active tab from URL ?tab=... or localStorage so refresh stays on the same page
+        const allowedTabs = getAllowedTabs(meData.user.role);
+        const urlTab = new URLSearchParams(window.location.search).get("tab") as NavTab | null;
+        const storedTab = window.localStorage.getItem("smartcs_active_tab") as NavTab | null;
+        const candidateTab = urlTab || storedTab;
+        const nextTab: NavTab =
+          candidateTab && allowedTabs.includes(candidateTab)
+            ? candidateTab
+            : "overview";
+        setActiveTab(nextTab);
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set("tab", nextTab);
+        window.history.replaceState(null, "", nextUrl.toString());
+
+        // Restore last selected conversation if still present for this tenant
+        const savedConvRaw = window.localStorage.getItem("smartcs_selected_conv");
+        const savedConvId = savedConvRaw ? Number(savedConvRaw) : null;
+        const tenantConvs = data.conversations.filter(
           (c) => c.tenantId === initialTenantId
         );
-        setSelectedConvId(firstConv?.id ?? null);
+        const restoredConv =
+          savedConvId !== null
+            ? tenantConvs.find((c) => c.id === savedConvId)
+            : undefined;
+        setSelectedConvId(restoredConv?.id ?? tenantConvs[0]?.id ?? null);
       } catch (err) {
         if (!cancelled) {
           setLoadError(
@@ -151,7 +189,22 @@ export default function DashboardPage() {
     };
   }, [loading, currentUser, loadError]);
 
+  const handleSelectTab = (tab: NavTab) => {
+    setActiveTab(tab);
+    window.localStorage.setItem("smartcs_active_tab", tab);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set("tab", tab);
+    window.history.replaceState(null, "", nextUrl.toString());
+  };
+
+  const handleSelectConv = (id: number) => {
+    setSelectedConvId(id);
+    window.localStorage.setItem("smartcs_selected_conv", String(id));
+  };
+
   const handleLogout = async () => {
+    window.localStorage.removeItem("smartcs_active_tab");
+    window.localStorage.removeItem("smartcs_selected_conv");
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();
@@ -351,7 +404,7 @@ export default function DashboardPage() {
 
       <DynamicIslandHeader
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         tenants={tenants}
         activeTenantId={activeTenantId}
         onSelectTenant={handleSelectTenant}
@@ -371,7 +424,7 @@ export default function DashboardPage() {
             conversations={tenantConversations}
             products={tenantProducts}
             channels={tenantChannels}
-            onNavigate={setActiveTab}
+            onNavigate={handleSelectTab}
           />
         )}
         {activeTab === "inbox" && (
@@ -380,7 +433,7 @@ export default function DashboardPage() {
               <InboxWorkspace
                 conversations={tenantConversations}
                 selectedId={selectedConvId}
-                onSelect={setSelectedConvId}
+                onSelect={handleSelectConv}
                 onChangeMode={handleChangeMode}
                 onSendAdminMessage={handleSendAdminMessage}
                 onSimulateCustomerMessage={handleSimulateCustomerMessage}
